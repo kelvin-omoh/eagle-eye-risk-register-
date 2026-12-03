@@ -1,0 +1,817 @@
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { INITIAL_USERS, INITIAL_RISKS, INITIAL_FRAUD_RECORDS, INITIAL_KRIS, STAFF_TYPES, calculateRiskLevel } from '../data/mockData';
+import { INITIAL_CHANNELS, INITIAL_MESSAGES } from '../data/mockMessages';
+import { generate50Users, generate300Risks, generateExpandedFraudRecords } from '../data/simulationGenerator';
+import { db, DB_TABLES } from '../services/db';
+
+const AppContext = createContext();
+
+async function loadFirebaseServices() {
+  const [firebase, auth, firestore] = await Promise.all([
+    import('../services/firebase'),
+    import('firebase/auth'),
+    import('firebase/firestore'),
+  ]);
+
+  return {
+    firebaseAuth: firebase.firebaseAuth,
+    firestore: firebase.firestore,
+    createUserWithEmailAndPassword: auth.createUserWithEmailAndPassword,
+    deleteUser: auth.deleteUser,
+    signInWithEmailAndPassword: auth.signInWithEmailAndPassword,
+    signOut: auth.signOut,
+    doc: firestore.doc,
+    getDoc: firestore.getDoc,
+    serverTimestamp: firestore.serverTimestamp,
+    setDoc: firestore.setDoc,
+  };
+}
+
+function getFirebaseErrorMessage(error) {
+  const messages = {
+    'auth/email-already-in-use': 'An account with this email address already exists.',
+    'auth/invalid-credential': 'The email or password is incorrect.',
+    'auth/invalid-email': 'Please enter a valid email address.',
+    'auth/operation-not-allowed': 'Email and password sign-in is disabled in Firebase Authentication.',
+    'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
+    'auth/user-disabled': 'This account has been disabled. Contact your administrator.',
+    'auth/user-not-found': 'No Firebase account was found with this email address.',
+    'auth/weak-password': 'Password must be at least 6 characters long.',
+    'auth/wrong-password': 'The email or password is incorrect.',
+    'permission-denied': 'Firebase rejected the profile request. Check the Cloud Firestore security rules.',
+    'unavailable': 'Firebase is temporarily unavailable. Check your connection and try again.',
+  };
+
+  return messages[error?.code] || error?.message || 'Firebase request failed. Please try again.';
+}
+
+export function AppProvider({ children }) {
+  // Load or initialize users table from LocalStorage DB
+  const [users, setUsers] = useState(() => db.users.getAll());
+
+  // Current logged in user session (persists in LocalStorage DB)
+  const [currentUser, setCurrentUser] = useState(() => db.session.getCurrentUser());
+
+  // Risks table from LocalStorage DB
+  const [risks, setRisks] = useState(() => db.risks.getAll());
+
+  // Fraud register table from LocalStorage DB
+  const [fraudRecords, setFraudRecords] = useState(() => db.fraud.getAll());
+
+  // Messages & Internal Comms table from LocalStorage DB
+  const [messages, setMessages] = useState(() => db.messages.getAll());
+  const [channels, setChannels] = useState(() => db.channels.getAll());
+
+  // Enterprise Simulation Mode state from LocalStorage DB
+  const [isSimulationActive, setIsSimulationActive] = useState(() => db.simulation.isActive());
+
+  const [toast, setToast] = useState(null);
+
+  // Sync state mutations to LocalStorage DB tables
+  useEffect(() => {
+    db.users.saveAll(users);
+  }, [users]);
+
+  useEffect(() => {
+    db.session.setCurrentUser(currentUser);
+  }, [currentUser]);
+
+  useEffect(() => {
+    db.risks.saveAll(risks);
+  }, [risks]);
+
+  useEffect(() => {
+    db.fraud.saveAll(fraudRecords);
+  }, [fraudRecords]);
+
+  useEffect(() => {
+    db.messages.saveAll(messages);
+  }, [messages]);
+
+  useEffect(() => {
+    db.channels.saveAll(channels);
+  }, [channels]);
+
+  useEffect(() => {
+    db.simulation.setActive(isSimulationActive);
+  }, [isSimulationActive]);
+
+  // Computed unread messages count for current logged-in user
+  const unreadMessagesCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return messages.filter((m) => {
+      if (m.senderId === currentUser.id) return false;
+      const isRecipient = m.recipientId === currentUser.id;
+      const isChannel = Boolean(m.channelId);
+      if (!isRecipient && !isChannel) return false;
+      return !m.readBy?.includes(currentUser.id);
+    }).length;
+  }, [messages, currentUser]);
+
+  // Send a new message (Channel or Direct 1-on-1 Message)
+  const sendMessage = ({ channelId = null, recipientId = null, content, riskRefId = null, riskSnippet = null }) => {
+    if (!currentUser || !content?.trim()) return null;
+
+    const newMsg = {
+      id: `msg-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      channelId: channelId || null,
+      recipientId: recipientId || null,
+      senderId: currentUser.id,
+      senderName: currentUser.name,
+      senderRole: currentUser.role,
+      senderAvatar: currentUser.avatar || currentUser.name.slice(0, 2).toUpperCase(),
+      senderBranch: currentUser.branch || 'Head Office',
+      content: content.trim(),
+      timestamp: new Date().toISOString(),
+      riskRefId: riskRefId || null,
+      riskSnippet: riskSnippet || null,
+      readBy: [currentUser.id],
+    };
+
+    setMessages((prev) => [...prev, newMsg]);
+    return newMsg;
+  };
+
+  // Create a new organization channel (Strictly restricted to Audit/Compliance Heads & delegated staff)
+  const createChannel = ({ displayName, description, category = 'General', icon = 'Hash' }) => {
+    if (!currentUser?.canReviewAndPublish) {
+      showToast(
+        'Access Denied: Only authorized Audit/Compliance personnel or delegated staff can create channels.',
+        'error'
+      );
+      return null;
+    }
+
+    const cleanName = (displayName || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    if (!cleanName) {
+      showToast('Please enter a valid channel name.', 'error');
+      return null;
+    }
+
+    if (channels.some((c) => c.name === cleanName)) {
+      showToast(`Channel #${cleanName} already exists.`, 'error');
+      return null;
+    }
+
+    const newChannel = {
+      id: `channel-${cleanName}-${Date.now().toString(36)}`,
+      name: cleanName,
+      displayName: displayName.trim(),
+      description: description?.trim() || `Enterprise collaboration channel created by ${currentUser.name}.`,
+      isChannel: true,
+      category,
+      icon,
+      createdBy: currentUser.name,
+      createdById: currentUser.id,
+      createdAt: new Date().toISOString(),
+    };
+
+    setChannels((prev) => [...prev, newChannel]);
+    showToast(`Channel #${cleanName} created and opened to all staff.`, 'success');
+    return newChannel;
+  };
+
+  // Mark all messages in a conversation as read by the current user
+  const markConversationAsRead = (conversationKey) => {
+    if (!currentUser) return;
+    setMessages((prev) => {
+      let changed = false;
+      const next = prev.map((m) => {
+        const isMatch = m.channelId === conversationKey ||
+          (m.recipientId === currentUser.id && m.senderId === conversationKey) ||
+          (m.senderId === currentUser.id && m.recipientId === conversationKey);
+
+        if (isMatch) {
+          const readBy = m.readBy || [];
+          if (!readBy.includes(currentUser.id)) {
+            changed = true;
+            return { ...m, readBy: [...readBy, currentUser.id] };
+          }
+        }
+        return m;
+      });
+      return changed ? next : prev;
+    });
+  };
+
+  // Toast notification helper
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type, id: Date.now() });
+    setTimeout(() => {
+      setToast(null);
+    }, 4500);
+  };
+
+  // Toggle Simulation on / off in LocalStorage DB
+  const toggleSimulation = (forceState) => {
+    const targetState = forceState !== undefined ? forceState : !isSimulationActive;
+
+    if (targetState) {
+      const data = db.loadSimulationDatabase();
+      setUsers(data.users);
+      setRisks(data.risks);
+      setFraudRecords(data.fraud);
+      setIsSimulationActive(true);
+
+      // Keep current user or set to Lead Auditor
+      const currentExists = data.users.find((u) => u.id === currentUser?.id);
+      if (!currentExists && currentUser) {
+        setCurrentUser(data.users[0]); // Dr. Marcus Vance
+      }
+
+      showToast('Demo data loaded successfully.', 'info');
+    } else {
+      db.resetToDefault();
+      setUsers(INITIAL_USERS);
+      setRisks(INITIAL_RISKS);
+      setFraudRecords(INITIAL_FRAUD_RECORDS);
+      setIsSimulationActive(false);
+      showToast('Demo data removed.', 'info');
+    }
+  };
+
+  // Switch / login user
+  const loginUser = (userId) => {
+    const target = users.find((u) => u.id === userId);
+    if (target) {
+      setCurrentUser(target);
+      showToast(`Logged in as ${target.name} (${target.role})`, 'info');
+    }
+  };
+
+  // Authenticate with Email / Username / Staff ID and Password
+  const loginWithCredentials = async (identifier, password) => {
+    if (!identifier || !identifier.trim()) {
+      showToast('Please enter your work email, username, or staff ID.', 'error');
+      return { success: false, error: 'Identifier is required.' };
+    }
+
+    if (!password || password.trim().length < 3) {
+      showToast('Please enter your password (minimum 3 characters).', 'error');
+      return { success: false, error: 'Password is required.' };
+    }
+
+    const cleanId = identifier.trim().toLowerCase();
+
+    // Match by email, staffId, username (prefix of email), or full name
+    const matched = users.find((u) => {
+      const email = (u.email || '').toLowerCase();
+      const staffId = (u.staffId || '').toLowerCase();
+      const name = (u.name || '').toLowerCase();
+      const username = email.split('@')[0];
+
+      return email === cleanId || 
+             staffId === cleanId || 
+             username === cleanId ||
+             name === cleanId;
+    });
+
+    if (matched && !matched.firebaseUid) {
+      if (matched.password && matched.password !== password) {
+        showToast('Incorrect password. Please try again.', 'error');
+        return { success: false, error: 'Incorrect password for this account.' };
+      }
+
+      setCurrentUser(matched);
+      showToast(`Welcome back, ${matched.name}! Authenticated as ${matched.role}.`, 'success');
+      return { success: true, user: matched };
+    }
+
+    const email = matched?.email || (cleanId.includes('@') ? cleanId : '');
+    if (!email) {
+      showToast('No account found matching those credentials. Try one of the quick demo profiles.', 'error');
+      return { success: false, error: 'No account found matching this email or Staff ID.' };
+    }
+
+    let credential;
+    let firebase;
+    try {
+      firebase = await loadFirebaseServices();
+      credential = await firebase.signInWithEmailAndPassword(firebase.firebaseAuth, email, password);
+    } catch (error) {
+      const message = getFirebaseErrorMessage(error);
+      showToast(message, 'error');
+      return { success: false, error: message };
+    }
+
+    let profileSnapshot;
+    try {
+      profileSnapshot = await firebase.getDoc(firebase.doc(firebase.firestore, 'users', credential.user.uid));
+    } catch (error) {
+      const message = getFirebaseErrorMessage(error);
+      try {
+        await firebase.signOut(firebase.firebaseAuth);
+      } catch (signOutError) {
+        console.error('Failed to clear Firebase session after profile lookup failed:', signOutError);
+      }
+      showToast(message, 'error');
+      return { success: false, error: message };
+    }
+
+    if (!profileSnapshot.exists()) {
+      const message = 'Your Firebase account has no staff profile. Contact your administrator.';
+      try {
+        await firebase.signOut(firebase.firebaseAuth);
+      } catch (error) {
+        const signOutMessage = getFirebaseErrorMessage(error);
+        showToast(`${message} ${signOutMessage}`, 'error');
+        return { success: false, error: `${message} ${signOutMessage}` };
+      }
+      showToast(message, 'error');
+      return { success: false, error: message };
+    }
+
+    const profile = profileSnapshot.data();
+    const firebaseUser = {
+      id: credential.user.uid,
+      firebaseUid: credential.user.uid,
+      name: profile.name || credential.user.displayName || 'Staff Member',
+      email: credential.user.email || email,
+      role: STAFF_TYPES.GENERAL_STAFF,
+      staffId: profile.staffId || `EE-STF-${credential.user.uid.slice(-6).toUpperCase()}`,
+      department: profile.department || 'Branch Operations',
+      branch: profile.branch || 'Head Office, Victoria Island',
+      area: profile.area || 'Commercial Hub',
+      canReviewAndPublish: false,
+      canManagePermissions: false,
+      delegatedBy: null,
+      avatar: profile.avatar || (profile.name || 'EE').slice(0, 2).toUpperCase(),
+      profileImage: profile.profileImage || null,
+      phone: profile.phone || '',
+      extension: profile.extension || '',
+      bio: profile.bio || '',
+      createdAt: profile.createdAt?.toDate?.().toISOString() || null,
+    };
+
+    setUsers((prev) => [
+      ...prev.filter((user) => user.firebaseUid !== firebaseUser.firebaseUid),
+      firebaseUser,
+    ]);
+    setCurrentUser(firebaseUser);
+    showToast(`Welcome back, ${firebaseUser.name}!`, 'success');
+    return { success: true, user: firebaseUser };
+  };
+
+  // Register a Firebase account and store its staff profile in Cloud Firestore
+  const registerUser = async ({ name, email, password, department, branch, area }) => {
+    const cleanName = (name || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+
+    if (!cleanName || !cleanEmail || !password) {
+      return { success: false, error: 'Full name, corporate email, and password are required.' };
+    }
+
+    if (password.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters long.' };
+    }
+
+    const emailExists = users.some((u) => (u.email || '').toLowerCase() === cleanEmail);
+    if (emailExists) {
+      return { success: false, error: 'An account with this email address already exists.' };
+    }
+
+    const nameParts = cleanName.split(' ').filter(Boolean);
+    const avatar =
+      nameParts.length >= 2
+        ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+        : cleanName.slice(0, 2).toUpperCase();
+
+    let credential;
+    let firebase;
+    try {
+      firebase = await loadFirebaseServices();
+      credential = await firebase.createUserWithEmailAndPassword(firebase.firebaseAuth, cleanEmail, password);
+    } catch (error) {
+      return { success: false, error: getFirebaseErrorMessage(error) };
+    }
+
+    const staffId = `EE-STF-${credential.user.uid.slice(-6).toUpperCase()}`;
+    const newUser = {
+      id: credential.user.uid,
+      firebaseUid: credential.user.uid,
+      name: cleanName,
+      email: cleanEmail,
+      role: STAFF_TYPES.GENERAL_STAFF,
+      staffId,
+      department: (department || 'Branch Operations').trim(),
+      branch: (branch || 'Head Office, Victoria Island').trim(),
+      area: (area || 'Commercial Hub').trim(),
+      canReviewAndPublish: false,
+      canManagePermissions: false,
+      delegatedBy: null,
+      avatar,
+      profileImage: null,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      await firebase.setDoc(firebase.doc(firebase.firestore, 'users', credential.user.uid), {
+        uid: credential.user.uid,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        staffId: newUser.staffId,
+        department: newUser.department,
+        branch: newUser.branch,
+        area: newUser.area,
+        canReviewAndPublish: false,
+        canManagePermissions: false,
+        delegatedBy: null,
+        avatar: newUser.avatar,
+        profileImage: null,
+        createdAt: firebase.serverTimestamp(),
+        updatedAt: firebase.serverTimestamp(),
+      });
+    } catch (error) {
+      const profileErrorMessage = getFirebaseErrorMessage(error);
+      try {
+        await firebase.deleteUser(credential.user);
+      } catch (rollbackError) {
+        console.error('Failed to remove Firebase auth account after profile creation failed:', rollbackError);
+        return {
+          success: false,
+          error: `${profileErrorMessage} The authentication account was created but could not be rolled back; remove it from Firebase Authentication before retrying.`,
+        };
+      }
+      return { success: false, error: profileErrorMessage };
+    }
+
+    setUsers((prev) => [...prev, newUser]);
+    setCurrentUser(newUser);
+    showToast(`Account created! Welcome to Eagle Eye, ${newUser.name} (${newUser.staffId}).`, 'success');
+    return { success: true, user: newUser };
+  };
+
+  const logout = async () => {
+    if (currentUser?.firebaseUid) {
+      try {
+        const firebase = await loadFirebaseServices();
+        await firebase.signOut(firebase.firebaseAuth);
+      } catch (error) {
+        const message = getFirebaseErrorMessage(error);
+        showToast(message, 'error');
+        return;
+      }
+    }
+
+    setCurrentUser(null);
+    db.session.clear();
+    showToast('Signed out of ERRMS session. Please log in to continue.', 'info');
+  };
+
+  // Update logged-in user's personal profile details and uploaded photo
+  const updateUserProfile = (updates) => {
+    if (!currentUser) return false;
+
+    const safeUpdates = {
+      name: updates.name !== undefined ? updates.name.trim() || currentUser.name : currentUser.name,
+      phone: updates.phone !== undefined ? updates.phone.trim() : currentUser.phone || '',
+      bio: updates.bio !== undefined ? updates.bio.trim() : currentUser.bio || '',
+      department: updates.department !== undefined ? updates.department.trim() || currentUser.department : currentUser.department,
+      branch: updates.branch !== undefined ? updates.branch.trim() || currentUser.branch : currentUser.branch,
+      area: updates.area !== undefined ? updates.area.trim() : currentUser.area || '',
+      extension: updates.extension !== undefined ? updates.extension.trim() : currentUser.extension || '',
+      profileImage: updates.profileImage !== undefined ? updates.profileImage : currentUser.profileImage || null,
+    };
+
+    const parts = safeUpdates.name.split(' ').filter(Boolean);
+    safeUpdates.avatar =
+      parts.length >= 2
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+        : safeUpdates.name.slice(0, 2).toUpperCase();
+
+    const updatedUser = { ...currentUser, ...safeUpdates };
+
+    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? updatedUser : u)));
+    setCurrentUser(updatedUser);
+
+    if (currentUser.firebaseUid) {
+      loadFirebaseServices()
+        .then((firebase) =>
+          firebase.setDoc(
+            firebase.doc(firebase.firestore, 'users', currentUser.firebaseUid),
+            {
+              name: updatedUser.name,
+              department: updatedUser.department,
+              branch: updatedUser.branch,
+              area: updatedUser.area,
+              phone: updatedUser.phone,
+              extension: updatedUser.extension,
+              bio: updatedUser.bio,
+              avatar: updatedUser.avatar,
+              profileImage: updatedUser.profileImage,
+              updatedAt: firebase.serverTimestamp(),
+            },
+            { merge: true }
+          )
+        )
+        .then(() => showToast('Profile details and photo saved.', 'success'))
+        .catch((error) => {
+          console.error('Failed to sync staff profile to Cloud Firestore:', error);
+          showToast(
+            `Profile saved locally, but Firebase sync failed: ${getFirebaseErrorMessage(error)}`,
+            'error'
+          );
+        });
+    } else {
+      showToast('Profile details and photo saved.', 'success');
+    }
+
+    return true;
+  };
+
+  // Permission delegation:
+  // Auditor Head can delegate review/publish rights to another Auditor
+  // Compliance Head can delegate review/publish rights to another Compliance officer or Auditor
+  const delegatePermission = (targetUserId, grantPermission) => {
+    if (!currentUser?.canManagePermissions) {
+      showToast('Permission denied. Only Auditor Head or Compliance Head can manage delegation.', 'error');
+      return false;
+    }
+
+    const targetUser = users.find((u) => u.id === targetUserId);
+    if (!targetUser) return false;
+
+    // Check authority rules
+    const isAuditorHead = currentUser.role === 'Auditor Head';
+    const isComplianceHead = currentUser.role === 'Compliance Head';
+
+    if (isAuditorHead && !targetUser.role.includes('Auditor')) {
+      showToast('Auditor Head can only delegate publishing rights to members of the Audit team.', 'error');
+      return false;
+    }
+
+    if (isComplianceHead && !targetUser.role.includes('Compliance') && !targetUser.role.includes('Auditor')) {
+      showToast('Compliance Head can only delegate to Compliance or Audit personnel.', 'error');
+      return false;
+    }
+
+    const updatedUsers = users.map((u) => {
+      if (u.id === targetUserId) {
+        return {
+          ...u,
+          canReviewAndPublish: grantPermission,
+          delegatedBy: grantPermission ? `${currentUser.name} (${currentUser.role}) on ${new Date().toLocaleDateString()}` : null,
+        };
+      }
+      return u;
+    });
+
+    setUsers(updatedUsers);
+
+    // If current logged in user happens to be the updated user, update currentUser state too
+    if (currentUser.id === targetUserId) {
+      setCurrentUser({
+        ...currentUser,
+        canReviewAndPublish: grantPermission,
+        delegatedBy: grantPermission ? `${currentUser.name} on ${new Date().toLocaleDateString()}` : null,
+      });
+    }
+
+    showToast(
+      grantPermission
+        ? `Review & Publishing authority granted to ${targetUser.name}.`
+        : `Publishing authority revoked from ${targetUser.name}.`,
+      'success'
+    );
+    return true;
+  };
+
+  // Submit a new risk report (by staff)
+  const submitNewRisk = (riskData) => {
+    const newRefId = `ERRMS-2026-${String(risks.length + 1).padStart(3, '0')}`;
+    const calculated = calculateRiskLevel(riskData.likelihood || 1, riskData.impact || 1);
+
+    const newRisk = {
+      id: newRefId,
+      title: riskData.title,
+      category: riskData.category,
+      categoryId: riskData.categoryId,
+      dateIdentified: riskData.dateIdentified || new Date().toISOString().split('T')[0],
+      reportedBy: {
+        id: currentUser.id,
+        name: currentUser.name,
+        staffId: currentUser.staffId,
+        designation: currentUser.role,
+        branch: currentUser.branch,
+        department: currentUser.department,
+        area: currentUser.area,
+      },
+      status: 'pending_review', // ALWAYS starts pending review
+      isAnonymousToPublic: true,
+      publishedAt: null,
+      publishedBy: null,
+      description: riskData.description,
+      circumstances: riskData.circumstances,
+      potentialConsequences: riskData.potentialConsequences,
+      estimatedFinancialExposure: riskData.estimatedFinancialExposure || 'N/A',
+      immediateActionTaken: riskData.immediateActionTaken,
+      recommendedPreventiveMeasures: riskData.recommendedPreventiveMeasures,
+      likelihood: riskData.likelihood || 1,
+      impact: riskData.impact || 1,
+      riskScore: calculated.score,
+      riskLevel: calculated.level,
+      assignedOwner: riskData.assignedOwner || 'Pending Review Assignment',
+      ownerRole: riskData.ownerRole || null,
+      escalationPath: calculated.action,
+      mitigationPlan: null,
+      evidence: riskData.evidence || [],
+      auditLogs: [
+        {
+          timestamp: new Date().toLocaleString(),
+          user: `${currentUser.name} (${currentUser.role})`,
+          action: `Risk report submitted with reference ${newRefId}. Status: Pending Review.`,
+        },
+      ],
+    };
+
+    setRisks([newRisk, ...risks]);
+    showToast(`Risk report ${newRefId} submitted successfully! Your submission is pending audit & compliance review.`, 'success');
+    return newRisk;
+  };
+
+  // Edit an existing risk report:
+  // Reporters have NO rights to edit submitted risks once confirmed.
+  // ONLY authorized Auditors and Compliance Officers can view and edit.
+  const updateRiskReport = (riskId, updatedData) => {
+    const target = risks.find((r) => r.id === riskId);
+    if (!target) {
+      showToast('Risk record not found.', 'error');
+      return false;
+    }
+
+    // STRICT CHECK: Reporters cannot edit submitted risks!
+    if (!currentUser?.canReviewAndPublish) {
+      showToast('Access Denied: Reporters cannot edit submitted risks. Once confirmed, only authorized Auditors and Compliance Officers can edit reports.', 'error');
+      return false;
+    }
+
+    const calculated = calculateRiskLevel(
+      updatedData.likelihood !== undefined ? updatedData.likelihood : target.likelihood,
+      updatedData.impact !== undefined ? updatedData.impact : target.impact
+    );
+
+    const updatedRisks = risks.map((r) => {
+      if (r.id === riskId) {
+        return {
+          ...r,
+          ...updatedData,
+          likelihood: updatedData.likelihood !== undefined ? updatedData.likelihood : r.likelihood,
+          impact: updatedData.impact !== undefined ? updatedData.impact : r.impact,
+          riskScore: calculated.score,
+          riskLevel: calculated.level,
+          auditLogs: [
+            ...r.auditLogs,
+            {
+              timestamp: new Date().toLocaleString(),
+              user: `${currentUser.name} (${currentUser.role})`,
+              action: `Report updated. Modifications saved.`,
+            },
+          ],
+        };
+      }
+      return r;
+    });
+
+    setRisks(updatedRisks);
+    showToast(`Report ${riskId} updated successfully.`, 'success');
+    return true;
+  };
+
+  // Publish a risk (Auditor Head, Compliance Head, or designated reviewer only)
+  const publishRisk = (riskId, reviewUpdates = {}) => {
+    if (!currentUser?.canReviewAndPublish) {
+      showToast('Access Denied: Only Auditor Head, Compliance Head, or an authorized delegate can review and publish.', 'error');
+      return false;
+    }
+
+    const target = risks.find((r) => r.id === riskId);
+    if (!target) return false;
+
+    const likelihood = reviewUpdates.likelihood !== undefined ? reviewUpdates.likelihood : target.likelihood;
+    const impact = reviewUpdates.impact !== undefined ? reviewUpdates.impact : target.impact;
+    const calculated = calculateRiskLevel(likelihood, impact);
+
+    const updatedRisks = risks.map((r) => {
+      if (r.id === riskId) {
+        return {
+          ...r,
+          ...reviewUpdates,
+          likelihood,
+          impact,
+          riskScore: calculated.score,
+          riskLevel: calculated.level,
+          status: 'published',
+          isAnonymousToPublic: true,
+          publishedAt: new Date().toISOString(),
+          publishedBy: `${currentUser.name} (${currentUser.role})`,
+          auditLogs: [
+            ...(r.auditLogs || []),
+            {
+              timestamp: new Date().toLocaleString(),
+              user: `${currentUser.name} (${currentUser.role})`,
+              action: `Risk reviewed, assessed as ${calculated.level} (Score ${calculated.score}), and officially PUBLISHED to company-wide register. Submitter identity is masked anonymously to general staff and author editing is permanently locked.`,
+            },
+          ],
+        };
+      }
+      return r;
+    });
+
+    setRisks(updatedRisks);
+    showToast(
+      `Risk ${riskId} is now officially PUBLISHED! It is now visible on the organization-wide dashboard anonymously, and staff editing is locked.`,
+      'success'
+    );
+    return true;
+  };
+
+  // Add mitigation plan
+  const updateMitigationPlan = (riskId, mitigationData) => {
+    const updatedRisks = risks.map((r) => {
+      if (r.id === riskId) {
+        return {
+          ...r,
+          mitigationPlan: {
+            ...r.mitigationPlan,
+            ...mitigationData,
+            updatedAt: new Date().toLocaleString(),
+          },
+          auditLogs: [
+            ...r.auditLogs,
+            {
+              timestamp: new Date().toLocaleString(),
+              user: `${currentUser.name} (${currentUser.role})`,
+              action: `Mitigation action updated: "${mitigationData.action || 'Progress note added'}" - Status: ${mitigationData.status || 'Updated'}.`,
+            },
+          ],
+        };
+      }
+      return r;
+    });
+
+    setRisks(updatedRisks);
+    showToast(`Mitigation plan updated for ${riskId}.`, 'success');
+  };
+
+  // Reset to initial seed data helper
+  const resetAllData = () => {
+    db.resetToDefault();
+    setUsers(INITIAL_USERS);
+    setCurrentUser(INITIAL_USERS[0]);
+    setRisks(INITIAL_RISKS);
+    setFraudRecords(INITIAL_FRAUD_RECORDS);
+    setMessages(INITIAL_MESSAGES);
+    setChannels(INITIAL_CHANNELS);
+    setIsSimulationActive(false);
+    showToast('Data reset to the baseline dataset.', 'info');
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        db,
+        users,
+        currentUser,
+        loginUser,
+        loginWithCredentials,
+        registerUser,
+        logout,
+        updateUserProfile,
+        delegatePermission,
+        risks,
+        submitNewRisk,
+        updateRiskReport,
+        publishRisk,
+        updateMitigationPlan,
+        fraudRecords,
+        messages,
+        channels,
+        createChannel,
+        unreadMessagesCount,
+        sendMessage,
+        markConversationAsRead,
+        toast,
+        showToast,
+        resetAllData,
+        isSimulationActive,
+        toggleSimulation,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+}
