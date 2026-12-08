@@ -18,13 +18,35 @@ async function loadFirebaseServices() {
     firestore: firebase.firestore,
     createUserWithEmailAndPassword: auth.createUserWithEmailAndPassword,
     deleteUser: auth.deleteUser,
+    onAuthStateChanged: auth.onAuthStateChanged,
     signInWithEmailAndPassword: auth.signInWithEmailAndPassword,
     signOut: auth.signOut,
+    collection: firestore.collection,
     doc: firestore.doc,
     getDoc: firestore.getDoc,
+    getDocs: firestore.getDocs,
+    onSnapshot: firestore.onSnapshot,
     serverTimestamp: firestore.serverTimestamp,
     setDoc: firestore.setDoc,
   };
+}
+
+// Helper to safely persist any document to Cloud Firestore in the background
+async function syncDocToFirestore(collectionName, docId, data, onError) {
+  if (!collectionName || !docId) return false;
+  try {
+    const firebase = await loadFirebaseServices();
+    await firebase.setDoc(
+      firebase.doc(firebase.firestore, collectionName, String(docId)),
+      { ...data, updatedAt: firebase.serverTimestamp() },
+      { merge: true }
+    );
+    return true;
+  } catch (err) {
+    console.warn(`[Firestore Sync] ${collectionName}/${docId}:`, err?.message || err);
+    if (onError) onError(err);
+    return false;
+  }
 }
 
 function getFirebaseErrorMessage(error) {
@@ -62,8 +84,12 @@ export function AppProvider({ children }) {
   const [messages, setMessages] = useState(() => db.messages.getAll());
   const [channels, setChannels] = useState(() => db.channels.getAll());
 
-  // Enterprise Simulation Mode state from LocalStorage DB
+  // Enterprise Simulation Mode state from LocalStorage UI cache
   const [isSimulationActive, setIsSimulationActive] = useState(() => db.simulation.isActive());
+
+  // Live Firebase connection status
+  const [firebaseStatus, setFirebaseStatus] = useState('connecting'); // 'connecting' | 'connected' | 'unconfigured' | 'error'
+  const [firebaseError, setFirebaseError] = useState(null);
 
   const [toast, setToast] = useState(null);
 
@@ -95,6 +121,172 @@ export function AppProvider({ children }) {
   useEffect(() => {
     db.simulation.setActive(isSimulationActive);
   }, [isSimulationActive]);
+
+  // Real-time Cloud Firestore synchronization for all enterprise collections
+  useEffect(() => {
+    let unsubscribes = [];
+    let cancelled = false;
+
+    async function initFirestoreSync() {
+      try {
+        const firebase = await loadFirebaseServices();
+        if (cancelled) return;
+
+        setFirebaseStatus('connected');
+        setFirebaseError(null);
+
+        // Restore active Firebase Auth session if signed in
+        const unsubAuth = firebase.onAuthStateChanged(firebase.firebaseAuth, async (authUser) => {
+          if (!authUser || cancelled) return;
+          try {
+            const snap = await firebase.getDoc(firebase.doc(firebase.firestore, 'users', authUser.uid));
+            if (snap.exists() && !cancelled) {
+              const profile = snap.data();
+              const restored = {
+                ...profile,
+                id: profile.id || authUser.uid,
+                firebaseUid: authUser.uid,
+                email: profile.email || authUser.email,
+                role: profile.role || STAFF_TYPES.GENERAL_STAFF,
+                canReviewAndPublish: Boolean(profile.canReviewAndPublish),
+                canManagePermissions: Boolean(profile.canManagePermissions),
+                delegatedBy: profile.delegatedBy || null,
+                dismissedNotifs: profile.dismissedNotifs || [],
+              };
+              setCurrentUser(restored);
+            }
+          } catch (err) {
+            console.warn('[Firebase Auth Restore]:', err?.message || err);
+          }
+        });
+        unsubscribes.push(unsubAuth);
+
+        // 1. Sync Risks collection
+        const risksCol = firebase.collection(firebase.firestore, 'risks');
+        const unsubRisks = firebase.onSnapshot(risksCol, (snapshot) => {
+          if (snapshot.empty) {
+            // Seed baseline risks into Firestore if empty
+            INITIAL_RISKS.forEach((r) => syncDocToFirestore('risks', r.id, r));
+            return;
+          }
+          const cloudRisks = snapshot.docs
+            .map((d) => ({ ...d.data(), id: d.data().id || d.id }))
+            .sort((a, b) => (b.dateIdentified || '').localeCompare(a.dateIdentified || ''));
+          setRisks(cloudRisks);
+        }, (err) => {
+          console.warn('[Firestore] risks listener:', err?.message);
+          setFirebaseStatus('error');
+          setFirebaseError(getFirebaseErrorMessage(err));
+        });
+        unsubscribes.push(unsubRisks);
+
+        // 2. Sync Messages collection
+        const msgsCol = firebase.collection(firebase.firestore, 'messages');
+        const unsubMsgs = firebase.onSnapshot(msgsCol, (snapshot) => {
+          if (snapshot.empty) {
+            INITIAL_MESSAGES.forEach((m) => syncDocToFirestore('messages', m.id, m));
+            return;
+          }
+          const cloudMsgs = snapshot.docs
+            .map((d) => ({ ...d.data(), id: d.data().id || d.id }))
+            .sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+          setMessages(cloudMsgs);
+        }, (err) => console.warn('[Firestore] messages listener:', err?.message));
+        unsubscribes.push(unsubMsgs);
+
+        // 3. Sync Channels collection
+        const channelsCol = firebase.collection(firebase.firestore, 'channels');
+        const unsubChannels = firebase.onSnapshot(channelsCol, (snapshot) => {
+          if (snapshot.empty) {
+            INITIAL_CHANNELS.forEach((c) => syncDocToFirestore('channels', c.id, c));
+            return;
+          }
+          const cloudChannels = snapshot.docs.map((d) => ({ ...d.data(), id: d.data().id || d.id }));
+          setChannels(cloudChannels);
+        }, (err) => console.warn('[Firestore] channels listener:', err?.message));
+        unsubscribes.push(unsubChannels);
+
+        // 4. Sync Fraud Register collection
+        const fraudCol = firebase.collection(firebase.firestore, 'fraud');
+        const unsubFraud = firebase.onSnapshot(fraudCol, (snapshot) => {
+          if (snapshot.empty) {
+            INITIAL_FRAUD_RECORDS.forEach((f) => syncDocToFirestore('fraud', f.id, f));
+            return;
+          }
+          const cloudFraud = snapshot.docs.map((d) => ({ ...d.data(), id: d.data().id || d.id }));
+          setFraudRecords(cloudFraud);
+        }, (err) => console.warn('[Firestore] fraud listener:', err?.message));
+        unsubscribes.push(unsubFraud);
+
+        // 5. Sync Users collection (seed baseline directory if empty & merge all registered users)
+        const usersCol = firebase.collection(firebase.firestore, 'users');
+        const unsubUsers = firebase.onSnapshot(usersCol, (snapshot) => {
+          if (snapshot.empty) {
+            INITIAL_USERS.forEach((u) => syncDocToFirestore('users', u.id, u));
+            return;
+          }
+          const cloudUsers = snapshot.docs.map((d) => {
+            const data = d.data() || {};
+            const resolvedName =
+              data.name ||
+              data.displayName ||
+              data.fullName ||
+              (data.email ? data.email.split('@')[0] : 'Staff Member');
+            return {
+              ...data,
+              id: data.id || data.uid || d.id,
+              firebaseUid: data.firebaseUid || data.uid || d.id,
+              name: resolvedName,
+              role: data.role || STAFF_TYPES.GENERAL_STAFF,
+              staffId: data.staffId || `EE-STF-${d.id.slice(-6).toUpperCase()}`,
+              avatar: data.avatar || resolvedName.slice(0, 2).toUpperCase(),
+            };
+          });
+
+          setUsers((prev) => {
+            const byEmail = new Map();
+            prev.forEach((u) => byEmail.set((u.email || u.id).toLowerCase(), u));
+            cloudUsers.forEach((cu) => {
+              const key = (cu.email || cu.id).toLowerCase();
+              const existing = byEmail.get(key) || {};
+              byEmail.set(key, { ...existing, ...cu });
+            });
+            return Array.from(byEmail.values());
+          });
+
+          // Keep active session synchronized if cloud profile updated (e.g. delegation or profile photo)
+          setCurrentUser((curr) => {
+            if (!curr) return curr;
+            const match = cloudUsers.find(
+              (cu) =>
+                (curr.firebaseUid && cu.firebaseUid === curr.firebaseUid) ||
+                cu.id === curr.id ||
+                (curr.email && cu.email && cu.email.toLowerCase() === curr.email.toLowerCase())
+            );
+            return match ? { ...curr, ...match } : curr;
+          });
+        }, (err) => {
+          console.warn('[Firestore] users listener:', err?.message);
+          setFirebaseStatus('error');
+          setFirebaseError(getFirebaseErrorMessage(err));
+        });
+        unsubscribes.push(unsubUsers);
+      } catch (err) {
+        console.warn('[Firestore Sync] Running in local fallback mode:', err?.message || err);
+        setFirebaseStatus('unconfigured');
+        setFirebaseError(err?.message || 'Firebase configuration missing.');
+      }
+    }
+
+    initFirestoreSync();
+
+    return () => {
+      cancelled = true;
+      unsubscribes.forEach((unsub) => {
+        if (typeof unsub === 'function') unsub();
+      });
+    };
+  }, []);
 
   // Computed unread messages count for current logged-in user
   const unreadMessagesCount = useMemo(() => {
@@ -129,6 +321,7 @@ export function AppProvider({ children }) {
     };
 
     setMessages((prev) => [...prev, newMsg]);
+    syncDocToFirestore('messages', newMsg.id, newMsg);
     return newMsg;
   };
 
@@ -172,6 +365,7 @@ export function AppProvider({ children }) {
     };
 
     setChannels((prev) => [...prev, newChannel]);
+    syncDocToFirestore('channels', newChannel.id, newChannel);
     showToast(`Channel #${cleanName} created and opened to all staff.`, 'success');
     return newChannel;
   };
@@ -190,7 +384,9 @@ export function AppProvider({ children }) {
           const readBy = m.readBy || [];
           if (!readBy.includes(currentUser.id)) {
             changed = true;
-            return { ...m, readBy: [...readBy, currentUser.id] };
+            const nextReadBy = [...readBy, currentUser.id];
+            syncDocToFirestore('messages', m.id, { readBy: nextReadBy });
+            return { ...m, readBy: nextReadBy };
           }
         }
         return m;
@@ -332,14 +528,15 @@ export function AppProvider({ children }) {
       firebaseUid: credential.user.uid,
       name: profile.name || credential.user.displayName || 'Staff Member',
       email: credential.user.email || email,
-      role: STAFF_TYPES.GENERAL_STAFF,
+      role: profile.role || STAFF_TYPES.GENERAL_STAFF,
       staffId: profile.staffId || `EE-STF-${credential.user.uid.slice(-6).toUpperCase()}`,
       department: profile.department || 'Branch Operations',
       branch: profile.branch || 'Head Office, Victoria Island',
       area: profile.area || 'Commercial Hub',
-      canReviewAndPublish: false,
-      canManagePermissions: false,
-      delegatedBy: null,
+      canReviewAndPublish: Boolean(profile.canReviewAndPublish),
+      canManagePermissions: Boolean(profile.canManagePermissions),
+      delegatedBy: profile.delegatedBy || null,
+      dismissedNotifs: profile.dismissedNotifs || [],
       avatar: profile.avatar || (profile.name || 'EE').slice(0, 2).toUpperCase(),
       profileImage: profile.profileImage || null,
       phone: profile.phone || '',
@@ -358,7 +555,7 @@ export function AppProvider({ children }) {
   };
 
   // Register a Firebase account and store its staff profile in Cloud Firestore
-  const registerUser = async ({ name, email, password, department, branch, area }) => {
+  const registerUser = async ({ name, email, password, role, department, branch, area }) => {
     const cleanName = (name || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
 
@@ -381,6 +578,11 @@ export function AppProvider({ children }) {
         ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
         : cleanName.slice(0, 2).toUpperCase();
 
+    const safeRole =
+      role && role !== STAFF_TYPES.AUDITOR_HEAD && role !== STAFF_TYPES.COMPLIANCE_HEAD
+        ? role
+        : STAFF_TYPES.GENERAL_STAFF;
+
     let credential;
     let firebase;
     try {
@@ -393,10 +595,11 @@ export function AppProvider({ children }) {
     const staffId = `EE-STF-${credential.user.uid.slice(-6).toUpperCase()}`;
     const newUser = {
       id: credential.user.uid,
+      uid: credential.user.uid,
       firebaseUid: credential.user.uid,
       name: cleanName,
       email: cleanEmail,
-      role: STAFF_TYPES.GENERAL_STAFF,
+      role: safeRole,
       staffId,
       department: (department || 'Branch Operations').trim(),
       branch: (branch || 'Head Office, Victoria Island').trim(),
@@ -404,6 +607,7 @@ export function AppProvider({ children }) {
       canReviewAndPublish: false,
       canManagePermissions: false,
       delegatedBy: null,
+      dismissedNotifs: [],
       avatar,
       profileImage: null,
       createdAt: new Date().toISOString(),
@@ -411,7 +615,9 @@ export function AppProvider({ children }) {
 
     try {
       await firebase.setDoc(firebase.doc(firebase.firestore, 'users', credential.user.uid), {
+        id: credential.user.uid,
         uid: credential.user.uid,
+        firebaseUid: credential.user.uid,
         name: newUser.name,
         email: newUser.email,
         role: newUser.role,
@@ -422,6 +628,7 @@ export function AppProvider({ children }) {
         canReviewAndPublish: false,
         canManagePermissions: false,
         delegatedBy: null,
+        dismissedNotifs: [],
         avatar: newUser.avatar,
         profileImage: null,
         createdAt: firebase.serverTimestamp(),
@@ -551,13 +758,22 @@ export function AppProvider({ children }) {
       return false;
     }
 
+    const delegatedByVal = grantPermission
+      ? `${currentUser.name} (${currentUser.role}) on ${new Date().toLocaleDateString()}`
+      : null;
+
     const updatedUsers = users.map((u) => {
       if (u.id === targetUserId) {
-        return {
+        const updatedTarget = {
           ...u,
           canReviewAndPublish: grantPermission,
-          delegatedBy: grantPermission ? `${currentUser.name} (${currentUser.role}) on ${new Date().toLocaleDateString()}` : null,
+          delegatedBy: delegatedByVal,
         };
+        syncDocToFirestore('users', u.firebaseUid || u.id, {
+          canReviewAndPublish: grantPermission,
+          delegatedBy: delegatedByVal,
+        });
+        return updatedTarget;
       }
       return u;
     });
@@ -584,7 +800,12 @@ export function AppProvider({ children }) {
 
   // Submit a new risk report (by staff)
   const submitNewRisk = (riskData) => {
-    const newRefId = `ERRMS-2026-${String(risks.length + 1).padStart(3, '0')}`;
+    const maxNumericId = risks.reduce((max, r) => {
+      const m = String(r.id || '').match(/(\d+)$/);
+      const num = m ? parseInt(m[1], 10) : 0;
+      return num > max ? num : max;
+    }, 0);
+    const newRefId = `ERRMS-2026-${String(maxNumericId + 1).padStart(3, '0')}`;
     const calculated = calculateRiskLevel(riskData.likelihood || 1, riskData.impact || 1);
 
     const newRisk = {
@@ -631,7 +852,10 @@ export function AppProvider({ children }) {
     };
 
     setRisks([newRisk, ...risks]);
-    showToast(`Risk report ${newRefId} submitted successfully! Your submission is pending audit & compliance review.`, 'success');
+    syncDocToFirestore('risks', newRisk.id, newRisk, (err) => {
+      showToast(`Risk saved locally, but Firebase sync failed: ${getFirebaseErrorMessage(err)}`, 'error');
+    });
+    showToast(`Risk report ${newRefId} submitted successfully! Pending audit & compliance review.`, 'success');
     return newRisk;
   };
 
@@ -658,7 +882,7 @@ export function AppProvider({ children }) {
 
     const updatedRisks = risks.map((r) => {
       if (r.id === riskId) {
-        return {
+        const nextRisk = {
           ...r,
           ...updatedData,
           likelihood: updatedData.likelihood !== undefined ? updatedData.likelihood : r.likelihood,
@@ -674,6 +898,8 @@ export function AppProvider({ children }) {
             },
           ],
         };
+        syncDocToFirestore('risks', riskId, nextRisk);
+        return nextRisk;
       }
       return r;
     });
@@ -699,7 +925,7 @@ export function AppProvider({ children }) {
 
     const updatedRisks = risks.map((r) => {
       if (r.id === riskId) {
-        return {
+        const published = {
           ...r,
           ...reviewUpdates,
           likelihood,
@@ -719,6 +945,8 @@ export function AppProvider({ children }) {
             },
           ],
         };
+        syncDocToFirestore('risks', riskId, published);
+        return published;
       }
       return r;
     });
@@ -735,7 +963,7 @@ export function AppProvider({ children }) {
   const updateMitigationPlan = (riskId, mitigationData) => {
     const updatedRisks = risks.map((r) => {
       if (r.id === riskId) {
-        return {
+        const nextRisk = {
           ...r,
           mitigationPlan: {
             ...r.mitigationPlan,
@@ -751,12 +979,26 @@ export function AppProvider({ children }) {
             },
           ],
         };
+        syncDocToFirestore('risks', riskId, nextRisk);
+        return nextRisk;
       }
       return r;
     });
 
     setRisks(updatedRisks);
     showToast(`Mitigation plan updated for ${riskId}.`, 'success');
+  };
+
+  // Persist dismissed notification risk IDs on the user profile & Firestore
+  const dismissNotifications = (riskIds = []) => {
+    if (!currentUser || !riskIds.length) return;
+    const merged = [...new Set([...(currentUser.dismissedNotifs || []), ...riskIds])];
+    const nextUser = { ...currentUser, dismissedNotifs: merged };
+    setCurrentUser(nextUser);
+    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? nextUser : u)));
+    syncDocToFirestore('users', currentUser.firebaseUid || currentUser.id, {
+      dismissedNotifs: merged,
+    });
   };
 
   // Reset to initial seed data helper
@@ -796,11 +1038,14 @@ export function AppProvider({ children }) {
         unreadMessagesCount,
         sendMessage,
         markConversationAsRead,
+        dismissNotifications,
         toast,
         showToast,
         resetAllData,
         isSimulationActive,
         toggleSimulation,
+        firebaseStatus,
+        firebaseError,
       }}
     >
       {children}

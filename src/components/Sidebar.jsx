@@ -44,7 +44,7 @@ export default function Sidebar({
     }`;
 
   return (
-    <aside onClickCapture={onCloseMobile} className={`fixed inset-y-0 left-0 z-40 w-60 bg-[#0B0F17] text-slate-300 flex flex-col shrink-0 border-r border-slate-800/80 h-dvh select-none transition-transform duration-200 md:sticky md:top-0 md:z-30 md:translate-x-0 ${
+    <aside onClickCapture={onCloseMobile} className={`fixed inset-y-0 left-0 z-40 w-60 bg-[#0B0F17] text-slate-300 flex flex-col shrink-0 border-r border-slate-800/80 h-dvh select-none transition-transform duration-200 lg:sticky lg:top-0 lg:z-30 lg:translate-x-0 ${
       isMobileOpen ? 'translate-x-0' : '-translate-x-full'
     }`}>
       

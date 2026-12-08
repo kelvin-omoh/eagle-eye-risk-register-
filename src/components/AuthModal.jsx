@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Shield, Check, Lock, ChevronRight, X, Search, Sparkles } from 'lucide-react';
+import { Shield, Check, Lock, ChevronRight, X, Search, Sparkles, ArrowUpDown } from 'lucide-react';
 import { STAFF_TYPES } from '../data/mockData';
 
 export default function AuthModal({ isOpen, onClose }) {
   const { users, currentUser, loginUser, isSimulationActive, toggleSimulation } = useApp();
   const [filterRole, setFilterRole] = useState('all');
   const [searchUser, setSearchUser] = useState('');
+  const [sortOrder, setSortOrder] = useState('az'); // 'az' | 'za'
 
   if (!isOpen) return null;
 
@@ -15,23 +16,33 @@ export default function AuthModal({ isOpen, onClose }) {
     onClose();
   };
 
-  const filteredUsers = users.filter((u) => {
-    const matchesSearch =
-      u.name.toLowerCase().includes(searchUser.toLowerCase()) ||
-      u.role.toLowerCase().includes(searchUser.toLowerCase()) ||
-      u.branch.toLowerCase().includes(searchUser.toLowerCase()) ||
-      u.staffId.toLowerCase().includes(searchUser.toLowerCase());
+  const filteredUsers = users
+    .filter((u) => {
+      const q = searchUser.toLowerCase();
+      const matchesSearch =
+        (u.name || '').toLowerCase().includes(q) ||
+        (u.role || '').toLowerCase().includes(q) ||
+        (u.branch || '').toLowerCase().includes(q) ||
+        (u.staffId || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q);
 
-    if (!matchesSearch) return false;
+      if (!matchesSearch) return false;
 
-    if (filterRole === 'all') return true;
-    if (filterRole === 'leadership') return u.role.includes('Head');
-    if (filterRole === 'auditors') return u.role.includes('Auditor');
-    if (filterRole === 'management') return u.role.includes('Manager');
-    if (filterRole === 'specialized') return u.role.includes('Enforcement') || u.role.includes('HR');
-    if (filterRole === 'staff') return u.role.includes('Staff');
-    return true;
-  });
+      if (filterRole === 'all') return true;
+      if (filterRole === 'leadership') return u.role.includes('Head');
+      if (filterRole === 'auditors') return u.role.includes('Auditor');
+      if (filterRole === 'management') return u.role.includes('Manager');
+      if (filterRole === 'specialized') return u.role.includes('Enforcement') || u.role.includes('HR');
+      if (filterRole === 'staff') return u.role.includes('Staff');
+      return true;
+    })
+    .sort((a, b) => {
+      const nameA = (a.name || '').trim();
+      const nameB = (b.name || '').trim();
+      return sortOrder === 'za'
+        ? nameB.localeCompare(nameA, undefined, { sensitivity: 'base' })
+        : nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+    });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
@@ -59,15 +70,27 @@ export default function AuthModal({ isOpen, onClose }) {
 
         {/* Search & Filter Toolbar */}
         <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-100 space-y-2">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search by name, role, staff ID or branch location..."
-              value={searchUser}
-              onChange={(e) => setSearchUser(e.target.value)}
-              className="w-full text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-            />
+          <div className="flex items-center space-x-2">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                placeholder="Find staff by name, email, role, staff ID or branch..."
+                value={searchUser}
+                onChange={(e) => setSearchUser(e.target.value)}
+                className="w-full text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSortOrder((prev) => (prev === 'az' ? 'za' : 'az'))}
+              className="shrink-0 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-500 text-slate-700 font-semibold flex items-center space-x-1 transition"
+              title="Toggle A–Z / Z–A sorting"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5 text-emerald-600" />
+              <span>{sortOrder === 'az' ? 'A–Z' : 'Z–A'}</span>
+            </button>
           </div>
 
           <div className="flex gap-1.5 overflow-x-auto pt-0.5">

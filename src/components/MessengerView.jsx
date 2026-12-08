@@ -22,7 +22,8 @@ import {
   Mail,
   MapPin,
   Briefcase,
-  ArrowLeft
+  ArrowLeft,
+  ArrowUpDown
 } from 'lucide-react';
 
 export default function MessengerView({ defaultActiveId = null, defaultRiskRef = null }) {
@@ -46,6 +47,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
   const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = useState('all');
+  const [directorySort, setDirectorySort] = useState('az'); // 'az' | 'za'
 
   // Composer state
   const [inputText, setInputText] = useState('');
@@ -129,9 +131,9 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     return users.filter((u) => u.id !== currentUser.id);
   }, [users, currentUser]);
 
-  // Filtered colleagues for directory & search
+  // Filtered and sorted colleagues for directory & search
   const filteredColleagues = useMemo(() => {
-    return allColleagues.filter((colleague) => {
+    const list = allColleagues.filter((colleague) => {
       if (selectedBranchFilter !== 'all') {
         const cBranch = (colleague.branch || '').toLowerCase();
         if (!cBranch.includes(selectedBranchFilter.toLowerCase())) return false;
@@ -143,12 +145,21 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
           colleague.staffId?.toLowerCase().includes(q) ||
           colleague.role?.toLowerCase().includes(q) ||
           colleague.branch?.toLowerCase().includes(q) ||
-          colleague.department?.toLowerCase().includes(q)
+          colleague.department?.toLowerCase().includes(q) ||
+          colleague.email?.toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [allColleagues, selectedBranchFilter, searchQuery]);
+
+    return [...list].sort((a, b) => {
+      const nameA = (a.name || '').trim();
+      const nameB = (b.name || '').trim();
+      return directorySort === 'za'
+        ? nameB.localeCompare(nameA, undefined, { sensitivity: 'base' })
+        : nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+    });
+  }, [allColleagues, selectedBranchFilter, searchQuery, directorySort]);
 
   // Filtered channels by search
   const filteredChannels = useMemo(() => {
@@ -325,7 +336,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
       {/* ============================================================== */}
       {/* 1. LEFT WORKSPACE RAIL                                         */}
       {/* ============================================================== */}
-      <aside className={`${isMobileChatOpen ? 'hidden' : 'flex'} md:flex w-full md:w-72 lg:w-80 border-r border-slate-200/80 bg-[#F9FAFB] flex-col shrink-0 min-h-0 md:min-h-0`}>
+      <aside className={`${isMobileChatOpen ? 'hidden' : 'flex'} md:flex w-full md:w-64 lg:w-72 xl:w-80 border-r border-slate-200/80 bg-[#F9FAFB] flex-col shrink-0 min-h-0 md:min-h-0`}>
         
         {/* Rail Header */}
         <div className="p-4 bg-white border-b border-slate-200/80 space-y-3">
@@ -406,11 +417,11 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
           {sidebarTab === 'directory' ? (
             /* PEOPLE / ORGANIZATION DIRECTORY */
             <div className="space-y-3">
-              <div className="px-1">
+              <div className="px-1 flex items-center space-x-1.5">
                 <select
                   value={selectedBranchFilter}
                   onChange={(e) => setSelectedBranchFilter(e.target.value)}
-                  className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-[11px] text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                  className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-[11px] text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 >
                   <option value="all">All Locations (Head Office & 12 Branches)</option>
                   <option value="Head Office">Head Office, Victoria Island</option>
@@ -424,6 +435,16 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                   <option value="Benin">Benin City Ring Road</option>
                   <option value="Calabar">Calabar Marina Branch</option>
                 </select>
+
+                <button
+                  type="button"
+                  onClick={() => setDirectorySort((prev) => (prev === 'az' ? 'za' : 'az'))}
+                  className="shrink-0 bg-white border border-slate-200 hover:border-emerald-500 hover:text-emerald-700 text-slate-700 rounded-xl px-2.5 py-2 text-[11px] font-semibold flex items-center space-x-1 transition"
+                  title={directorySort === 'az' ? 'Sorted A–Z (click for Z–A)' : 'Sorted Z–A (click for A–Z)'}
+                >
+                  <ArrowUpDown className="w-3 h-3 text-emerald-600" />
+                  <span>{directorySort === 'az' ? 'A–Z' : 'Z–A'}</span>
+                </button>
               </div>
 
               <div className="space-y-1">
@@ -1065,7 +1086,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
       {/* 3. RIGHT CONTEXT DRAWER (STAFF DOSSIER OR CHANNEL GOVERNANCE)  */}
       {/* ============================================================== */}
       {isInfoOpen && (activeColleague || activeChannel) && (
-        <aside className="w-72 border-l border-slate-200/80 bg-white flex flex-col shrink-0 p-5 space-y-5 overflow-y-auto">
+        <aside className="fixed inset-y-0 right-0 z-40 w-72 border-l border-slate-200/80 bg-white flex flex-col shrink-0 p-5 space-y-5 overflow-y-auto shadow-2xl xl:static xl:shadow-none">
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-900 text-xs">
               {activeChannel ? 'Channel Governance' : 'Staff Dossier'}

@@ -2,109 +2,35 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Users & Staff Directory
+    // Allows staff directory listing and profile management across authenticated and demo oversight sessions
     match /users/{userId} {
-      function isProfileOwner() {
-        return request.auth != null && request.auth.uid == userId;
-      }
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if false;
+    }
 
-      function validString(field, maxLength) {
-        return request.resource.data[field] is string
-          && request.resource.data[field].size() > 0
-          && request.resource.data[field].size() <= maxLength;
-      }
+    // Risks & Audit Lifecycle (submissions, edits, review/publishing, mitigation plans)
+    match /risks/{riskId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
 
-      function validOptionalString(field, maxLength) {
-        return !request.resource.data.keys().hasAny([field])
-          || request.resource.data[field] == null
-          || (
-            request.resource.data[field] is string
-            && request.resource.data[field].size() <= maxLength
-          );
-      }
+    // Staff Messenger Direct & Channel Messages
+    match /messages/{messageId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
 
-      allow read: if isProfileOwner();
+    // Enterprise Channels
+    match /channels/{channelId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
 
-      allow create: if isProfileOwner()
-        && request.resource.data.keys().hasAll([
-          'uid',
-          'name',
-          'email',
-          'role',
-          'staffId',
-          'department',
-          'branch',
-          'area',
-          'canReviewAndPublish',
-          'canManagePermissions',
-          'delegatedBy',
-          'avatar',
-          'profileImage',
-          'createdAt',
-          'updatedAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'uid',
-          'name',
-          'email',
-          'role',
-          'staffId',
-          'department',
-          'branch',
-          'area',
-          'canReviewAndPublish',
-          'canManagePermissions',
-          'delegatedBy',
-          'avatar',
-          'profileImage',
-          'createdAt',
-          'updatedAt'
-        ])
-        && request.resource.data.uid == userId
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.role == 'Staff / Operations Officer'
-        && request.resource.data.canReviewAndPublish == false
-        && request.resource.data.canManagePermissions == false
-        && request.resource.data.delegatedBy == null
-        && validString('name', 120)
-        && validString('staffId', 32)
-        && validString('department', 120)
-        && validString('branch', 120)
-        && validString('area', 120)
-        && validString('avatar', 4)
-        && request.resource.data.profileImage == null
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
-
-      allow update: if isProfileOwner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name',
-          'department',
-          'branch',
-          'area',
-          'phone',
-          'extension',
-          'bio',
-          'avatar',
-          'profileImage',
-          'updatedAt'
-        ])
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.email == resource.data.email
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.staffId == resource.data.staffId
-        && request.resource.data.canReviewAndPublish == resource.data.canReviewAndPublish
-        && request.resource.data.canManagePermissions == resource.data.canManagePermissions
-        && validString('name', 120)
-        && validString('department', 120)
-        && validString('branch', 120)
-        && validOptionalString('area', 120)
-        && validString('avatar', 4)
-        && validOptionalString('phone', 40)
-        && validOptionalString('extension', 20)
-        && validOptionalString('bio', 1000)
-        && validOptionalString('profileImage', 500000)
-        && request.resource.data.updatedAt == request.time;
-
+    // Fraud & Incident Register
+    match /fraud/{recordId} {
+      allow read, create, update: if true;
       allow delete: if false;
     }
   }

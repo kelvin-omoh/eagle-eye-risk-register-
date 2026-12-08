@@ -14,7 +14,16 @@ import ProfileView from './components/ProfileView';
 import AuthModal from './components/AuthModal';
 import DelegationModal from './components/DelegationModal';
 import LoginScreen from './components/LoginScreen';
-import { Shield, RotateCcw, AlertTriangle } from 'lucide-react';
+import { 
+  Shield, 
+  RotateCcw, 
+  AlertTriangle, 
+  LayoutDashboard, 
+  BookOpen, 
+  PlusCircle, 
+  MessageSquare, 
+  User 
+} from 'lucide-react';
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -60,7 +69,7 @@ class ErrorBoundary extends Component {
 }
 
 function DashboardLayout() {
-  const { currentUser, resetAllData, isSimulationActive, toggleSimulation } = useApp();
+  const { currentUser, resetAllData, isSimulationActive, toggleSimulation, unreadMessagesCount = 0, firebaseStatus, firebaseError } = useApp();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
@@ -95,7 +104,7 @@ function DashboardLayout() {
           type="button"
           aria-label="Close navigation menu"
           onClick={() => setIsMobileNavOpen(false)}
-          className="fixed inset-0 z-30 bg-slate-950/50 md:hidden"
+          className="fixed inset-0 z-30 bg-slate-950/50 lg:hidden"
         />
       )}
 
@@ -110,6 +119,21 @@ function DashboardLayout() {
           onOpenDelegation={() => setIsDelegationOpen(true)}
           onToggleMobileNav={() => setIsMobileNavOpen((open) => !open)}
         />
+
+        {/* Firebase Connection / Configuration Warning Banner */}
+        {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
+          <div className="bg-amber-50 border-b border-amber-200 px-3 sm:px-6 py-2 flex items-center justify-between gap-3 text-[11px] text-amber-900">
+            <div className="flex items-center space-x-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>
+                <strong>Firebase Not Syncing:</strong>{' '}
+                {firebaseStatus === 'unconfigured'
+                  ? 'Add your VITE_FIREBASE_* keys to .env.local to connect Cloud Firestore. Currently using local browser cache.'
+                  : firebaseError || 'Cloud Firestore access error. Check your Firestore security rules.'}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Enterprise Simulation Active Banner (Compact) */}
         {isSimulationActive && (
@@ -130,7 +154,7 @@ function DashboardLayout() {
         )}
 
         {/* Tab Specific Content */}
-        <div className="flex-1 min-w-0 p-3 sm:p-5 md:p-6 space-y-5">
+        <div className="flex-1 min-w-0 p-3 sm:p-5 md:p-6 pb-20 md:pb-6 space-y-5">
           {currentTab === 'dashboard' && (
             <PublicDashboardView
               onNavigateToReport={navigateToReport}
@@ -208,6 +232,67 @@ function DashboardLayout() {
         isOpen={isDelegationOpen}
         onClose={() => setIsDelegationOpen(false)}
       />
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around">
+        <button
+          type="button"
+          onClick={() => setCurrentTab('dashboard')}
+          className={`flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            currentTab === 'dashboard' ? 'text-emerald-700' : 'text-slate-500'
+          }`}
+        >
+          <LayoutDashboard className="w-4 h-4 mb-0.5" />
+          <span>Home</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('register')}
+          className={`flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            currentTab === 'register' ? 'text-emerald-700' : 'text-slate-500'
+          }`}
+        >
+          <BookOpen className="w-4 h-4 mb-0.5" />
+          <span>Register</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('report')}
+          className="flex flex-col items-center justify-center px-3 py-1 -mt-4"
+        >
+          <div className="w-10 h-10 rounded-full bg-emerald-600 text-white shadow-md flex items-center justify-center ring-4 ring-white">
+            <PlusCircle className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] font-semibold text-emerald-700 mt-0.5">Report</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('messages')}
+          className={`relative flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            currentTab === 'messages' ? 'text-emerald-700' : 'text-slate-500'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4 mb-0.5" />
+          {unreadMessagesCount > 0 && (
+            <span className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+          )}
+          <span>Chat</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentTab('profile')}
+          className={`flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+            currentTab === 'profile' ? 'text-emerald-700' : 'text-slate-500'
+          }`}
+        >
+          <User className="w-4 h-4 mb-0.5" />
+          <span>Profile</span>
+        </button>
+      </nav>
 
     </div>
   );

@@ -1,24 +1,48 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { KeyRound, X, Check, AlertCircle } from 'lucide-react';
+import { KeyRound, X, Check, AlertCircle, Search, ArrowUpDown } from 'lucide-react';
 import { STAFF_TYPES } from '../data/mockData';
 
 export default function DelegationModal({ isOpen, onClose }) {
   const { currentUser, users, delegatePermission } = useApp();
+  const [searchStaff, setSearchStaff] = useState('');
+  const [sortOrder, setSortOrder] = useState('az');
 
   if (!isOpen) return null;
 
   const isAuditorHead = currentUser?.role === STAFF_TYPES.AUDITOR_HEAD;
   const isComplianceHead = currentUser?.role === STAFF_TYPES.COMPLIANCE_HEAD;
 
-  const delegatableUsers = users.filter((u) => {
-    if (u.id === currentUser?.id) return false;
-    if (u.role === STAFF_TYPES.AUDITOR_HEAD || u.role === STAFF_TYPES.COMPLIANCE_HEAD) return false;
+  const delegatableUsers = users
+    .filter((u) => {
+      if (u.id === currentUser?.id) return false;
+      if (u.role === STAFF_TYPES.AUDITOR_HEAD || u.role === STAFF_TYPES.COMPLIANCE_HEAD) return false;
 
-    if (isAuditorHead) return u.role === STAFF_TYPES.AUDITOR;
-    if (isComplianceHead) return u.role === STAFF_TYPES.COMPLIANCE_OFFICER || u.role === STAFF_TYPES.AUDITOR;
-    return false;
-  });
+      const eligible = isAuditorHead
+        ? u.role === STAFF_TYPES.AUDITOR
+        : isComplianceHead
+        ? u.role === STAFF_TYPES.COMPLIANCE_OFFICER || u.role === STAFF_TYPES.AUDITOR
+        : false;
+      if (!eligible) return false;
+
+      if (searchStaff.trim()) {
+        const q = searchStaff.toLowerCase();
+        return (
+          (u.name || '').toLowerCase().includes(q) ||
+          (u.role || '').toLowerCase().includes(q) ||
+          (u.branch || '').toLowerCase().includes(q) ||
+          (u.staffId || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const nameA = (a.name || '').trim();
+      const nameB = (b.name || '').trim();
+      return sortOrder === 'za'
+        ? nameB.localeCompare(nameA, undefined, { sensitivity: 'base' })
+        : nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+    });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
@@ -35,6 +59,29 @@ export default function DelegationModal({ isOpen, onClose }) {
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
             <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Search & A-Z / Z-A Toolbar */}
+        <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center space-x-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2" />
+            <input
+              type="text"
+              placeholder="Find officer by name, role, staff ID or branch..."
+              value={searchStaff}
+              onChange={(e) => setSearchStaff(e.target.value)}
+              className="w-full text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setSortOrder((prev) => (prev === 'az' ? 'za' : 'az'))}
+            className="shrink-0 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-500 text-slate-700 font-semibold flex items-center space-x-1 transition"
+            title="Toggle A–Z / Z–A sorting"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5 text-emerald-600" />
+            <span>{sortOrder === 'az' ? 'A–Z' : 'Z–A'}</span>
           </button>
         </div>
 
