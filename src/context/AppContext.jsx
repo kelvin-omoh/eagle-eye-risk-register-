@@ -5,7 +5,8 @@ import { generate50Users, generate300Risks, generateExpandedFraudRecords } from 
 import { db, DB_TABLES } from '../services/db';
 
 const AppContext = createContext();
-const DEFAULT_COMPANY_CODE = 'EAGLE-EYE-2026';
+const DEFAULT_COMPANY_CODE = '2020';
+const LEGACY_SEEDED_CODE = 'EAGLE-EYE-2026';
 const AUTH_LOCKOUT_KEY = 'eagle_eye_auth_lockout';
 const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 30_000;
@@ -312,7 +313,13 @@ export function AppProvider({ children }) {
         // 6. Sync Organization Security Settings (Company Code)
         const securityDocRef = firebase.doc(firebase.firestore, 'settings', 'security');
         const unsubSecurity = firebase.onSnapshot(securityDocRef, (snap) => {
-          if (!snap.exists()) {
+          const existingData = snap.exists() ? snap.data() || {} : null;
+          const isLegacySeed =
+            existingData &&
+            existingData.companyCode === LEGACY_SEEDED_CODE &&
+            existingData.updatedBy === 'System Initialization';
+
+          if (!snap.exists() || isLegacySeed) {
             firebase.setDoc(
               securityDocRef,
               {
@@ -328,12 +335,11 @@ export function AppProvider({ children }) {
             setCompanyCodeMeta({ updatedBy: 'System Initialization', updatedAt: null });
             return;
           }
-          const data = snap.data() || {};
-          const resolvedCode = String(data.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
+          const resolvedCode = String(existingData.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
           setCompanyCode(resolvedCode);
           setCompanyCodeMeta({
-            updatedBy: data.updatedBy || 'Security Admin',
-            updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null,
+            updatedBy: existingData.updatedBy || 'Security Admin',
+            updatedAt: existingData.updatedAt?.toDate?.()?.toISOString?.() || null,
           });
         }, (err) => {
           console.warn('[Firestore] settings/security listener:', err?.message);
@@ -544,7 +550,13 @@ export function AppProvider({ children }) {
       const snap = await firebase.getDoc(securityRef);
 
       let activeCode = DEFAULT_COMPANY_CODE;
-      if (!snap.exists()) {
+      const existingData = snap.exists() ? snap.data() || {} : null;
+      const isLegacySeed =
+        existingData &&
+        existingData.companyCode === LEGACY_SEEDED_CODE &&
+        existingData.updatedBy === 'System Initialization';
+
+      if (!snap.exists() || isLegacySeed) {
         await firebase.setDoc(
           securityRef,
           {
@@ -555,7 +567,7 @@ export function AppProvider({ children }) {
           { merge: true }
         );
       } else {
-        activeCode = String(snap.data()?.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
+        activeCode = String(existingData.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
       }
 
       setCompanyCode(activeCode);
@@ -625,7 +637,7 @@ export function AppProvider({ children }) {
     if (!codeCheck.valid) {
       recordFailedLoginAttempt();
       showToast(codeCheck.error, 'error');
-      return { success: false, error: codeCheck.error };
+      return { success: false, codeError: true, error: codeCheck.error };
     }
 
     if (!identifier || !identifier.trim()) {
@@ -754,7 +766,7 @@ export function AppProvider({ children }) {
     const codeCheck = await verifyCompanyCodeWithFirebase(inputCompanyCode);
     if (!codeCheck.valid) {
       showToast(codeCheck.error, 'error');
-      return { success: false, error: codeCheck.error };
+      return { success: false, codeError: true, error: codeCheck.error };
     }
 
     const cleanName = (name || '').trim();

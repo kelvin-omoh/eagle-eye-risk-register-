@@ -5,6 +5,7 @@ import {
   Lock,
   Mail,
   ArrowRight,
+  ArrowLeft,
   Eye,
   EyeOff,
   AlertCircle,
@@ -33,18 +34,15 @@ export default function LoginScreen() {
   } = useApp();
 
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
+  const [authStep, setAuthStep] = useState('credentials'); // 'credentials' | 'company-code'
 
   // Login states (no pre-filled credentials)
-  const [companyCode, setCompanyCode] = useState('');
-  const [showCompanyCode, setShowCompanyCode] = useState(false);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
   // Registration states
-  const [regCompanyCode, setRegCompanyCode] = useState('');
-  const [showRegCompanyCode, setShowRegCompanyCode] = useState(false);
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
@@ -52,6 +50,10 @@ export default function LoginScreen() {
   const [regRole, setRegRole] = useState(STAFF_TYPES.GENERAL_STAFF);
   const [regDepartment, setRegDepartment] = useState('Branch Operations');
   const [regBranch, setRegBranch] = useState(BRANCHES[0]?.branch || 'Head Office, Victoria Island');
+
+  // Step 2: Extra Login Security Pass (Company Code — required for ALL user types)
+  const [companyCode, setCompanyCode] = useState('');
+  const [showCompanyCode, setShowCompanyCode] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -78,17 +80,13 @@ export default function LoginScreen() {
 
   const isLockedOut = lockoutSeconds > 0;
 
-  const handleLoginSubmit = async (e) => {
+  // Step 1 (Login): Validate credentials fields and proceed to Step 2 (Company Code Pass)
+  const handleLoginStepOne = (e) => {
     e.preventDefault();
     setErrorMsg('');
 
     if (isLockedOut) {
       setErrorMsg(`Too many failed attempts. Please wait ${lockoutSeconds}s before trying again.`);
-      return;
-    }
-
-    if (!companyCode.trim()) {
-      setErrorMsg('Please enter your Company Code.');
       return;
     }
 
@@ -102,28 +100,17 @@ export default function LoginScreen() {
       return;
     }
 
-    setIsLoading(true);
-    try {
-      const res = await loginWithCredentials(identifier, password, companyCode, rememberMe);
-      if (!res?.success) {
-        setErrorMsg(res?.error || 'Authentication failed. Please verify your Company Code and credentials.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    setCompanyCode('');
+    setAuthStep('company-code');
   };
 
-  const handleRegisterSubmit = async (e) => {
+  // Step 1 (Register): Validate registration fields and proceed to Step 2 (Company Code Pass)
+  const handleRegisterStepOne = (e) => {
     e.preventDefault();
     setErrorMsg('');
 
     if (isLockedOut) {
       setErrorMsg(`Too many failed attempts. Please wait ${lockoutSeconds}s before trying again.`);
-      return;
-    }
-
-    if (!regCompanyCode.trim()) {
-      setErrorMsg('Please enter your Company Code to register.');
       return;
     }
 
@@ -142,22 +129,54 @@ export default function LoginScreen() {
       return;
     }
 
-    const selectedBranchObj = BRANCHES.find((b) => b.branch === regBranch);
+    setCompanyCode('');
+    setAuthStep('company-code');
+  };
+
+  // Step 2: Verify Company Login Code against Firebase and complete Login or Registration
+  const handleCompanyCodeVerify = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (isLockedOut) {
+      setErrorMsg(`Too many failed attempts. Please wait ${lockoutSeconds}s before trying again.`);
+      return;
+    }
+
+    if (!companyCode.trim()) {
+      setErrorMsg('Please enter the Company Login Code to complete authentication.');
+      return;
+    }
 
     setIsLoading(true);
     try {
-      const res = await registerUser({
-        name: regName,
-        email: regEmail,
-        password: regPassword,
-        role: regRole,
-        department: regDepartment,
-        branch: regBranch,
-        area: selectedBranchObj?.area || 'Commercial Hub',
-        companyCode: regCompanyCode,
-      });
-      if (!res?.success) {
-        setErrorMsg(res?.error || 'Registration failed.');
+      if (authMode === 'login') {
+        const res = await loginWithCredentials(identifier, password, companyCode, rememberMe);
+        if (!res?.success) {
+          if (!res?.codeError) {
+            // Company code was accepted, but email/password failed -> return to Step 1 so user can fix credentials
+            setAuthStep('credentials');
+          }
+          setErrorMsg(res?.error || 'Authentication failed. Please verify your Company Code and credentials.');
+        }
+      } else {
+        const selectedBranchObj = BRANCHES.find((b) => b.branch === regBranch);
+        const res = await registerUser({
+          name: regName,
+          email: regEmail,
+          password: regPassword,
+          role: regRole,
+          department: regDepartment,
+          branch: regBranch,
+          area: selectedBranchObj?.area || 'Commercial Hub',
+          companyCode,
+        });
+        if (!res?.success) {
+          if (!res?.codeError) {
+            setAuthStep('credentials');
+          }
+          setErrorMsg(res?.error || 'Registration failed.');
+        }
       }
     } finally {
       setIsLoading(false);
@@ -257,7 +276,7 @@ export default function LoginScreen() {
       </aside>
 
       {/* ============================================================== */}
-      {/* RIGHT PANEL: HARDENED SIGN-IN & REGISTRATION WORKSPACE         */}
+      {/* RIGHT PANEL: TWO-STEP SIGN-IN & COMPANY CODE SECURITY PASS     */}
       {/* ============================================================== */}
       <main className="flex-1 flex flex-col justify-between bg-[#F8FAFC] p-3 sm:p-8 lg:p-10 overflow-y-auto min-w-0">
         {/* Mobile Brand Header */}
@@ -285,53 +304,205 @@ export default function LoginScreen() {
 
         {/* Centered Auth Container */}
         <div className="w-full max-w-[430px] mx-auto my-auto py-2 sm:py-4 space-y-4 sm:space-y-5">
-          {/* Mode Switcher Tabs */}
-          <div className="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setErrorMsg('');
-              }}
-              className={`py-2.5 sm:py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 ${
-                authMode === 'login'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Sign In</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('register');
-                setErrorMsg('');
-              }}
-              className={`py-2.5 sm:py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 ${
-                authMode === 'register'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Register User</span>
-            </button>
-          </div>
+          {/* Mode Switcher Tabs (Step 1 only) */}
+          {authStep === 'credentials' && (
+            <div className="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setErrorMsg('');
+                }}
+                className={`py-2.5 sm:py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 ${
+                  authMode === 'login'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Sign In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('register');
+                  setErrorMsg('');
+                }}
+                className={`py-2.5 sm:py-2 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 ${
+                  authMode === 'register'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Register User</span>
+              </button>
+            </div>
+          )}
 
-          {authMode === 'login' ? (
+          {authStep === 'company-code' ? (
+            /* ============================================================ */
+            /* STEP 2: EXTRA LOGIN SECURITY PASS — COMPANY CODE ("2020")    */
+            /* ============================================================ */
+            <>
+              <div className="space-y-1">
+                <span className="inline-flex items-center space-x-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+                  <KeyRound className="w-3 h-3" />
+                  <span>Step 2 of 2 • Extra Security Pass</span>
+                </span>
+                <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight pt-1">
+                  Enter Company Login Code
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Required for all user roles. Enter your organization Company Code to verify and complete{' '}
+                  {authMode === 'login' ? 'sign-in' : 'account registration'}.
+                </p>
+              </div>
+
+              <form
+                onSubmit={handleCompanyCodeVerify}
+                className="bg-white p-4 sm:p-7 rounded-2xl border border-slate-200/90 shadow-sm space-y-4 text-xs"
+              >
+                {/* Account Summary Pill */}
+                <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">
+                      {authMode === 'login' ? 'Signing in as' : 'Registering'}
+                    </span>
+                    <span className="font-bold text-slate-900 text-xs truncate block">
+                      {authMode === 'login' ? identifier : `${regName} (${regEmail})`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep('credentials');
+                      setErrorMsg('');
+                    }}
+                    className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 shrink-0"
+                  >
+                    Change
+                  </button>
+                </div>
+
+                {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Firestore Sync Notice:</strong>{' '}
+                      {firebaseError || 'Publish the updated firestore.rules in Firebase Console so Company Code verification can sync.'}
+                    </span>
+                  </div>
+                )}
+
+                {isLockedOut && (
+                  <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
+                    <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Security Cooldown Active:</strong> Too many failed attempts. Please wait{' '}
+                      <strong className="font-mono">{lockoutSeconds}s</strong> before retrying.
+                    </span>
+                  </div>
+                )}
+
+                {errorMsg && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] flex items-start space-x-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-slate-700 font-semibold text-[11px]">
+                      Company Login Code <span className="text-rose-500">*</span>
+                    </label>
+                    <span className="text-[10px] text-emerald-700 font-medium">
+                      Firebase Verified
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showCompanyCode ? 'text' : 'password'}
+                      value={companyCode}
+                      onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
+                      placeholder="Enter company login code"
+                      autoFocus
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-10 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 transition font-mono font-bold uppercase tracking-[0.2em]"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCompanyCode(!showCompanyCode)}
+                      aria-label={showCompanyCode ? 'Hide company code' : 'Show company code'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5"
+                    >
+                      {showCompanyCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Verified live against Cloud Firestore before granting access.
+                  </p>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={isLoading || isLockedOut}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center space-x-2 disabled:opacity-50"
+                  >
+                    {isLoading ? (
+                      <span>Verifying Company Code...</span>
+                    ) : isLockedOut ? (
+                      <span>Locked ({lockoutSeconds}s)</span>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>{authMode === 'login' ? 'Verify Code & Sign In' : 'Verify Code & Create Account'}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthStep('credentials');
+                      setErrorMsg('');
+                    }}
+                    className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition flex items-center justify-center space-x-1.5"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to {authMode === 'login' ? 'Login Credentials' : 'Registration Form'}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="bg-white/90 border border-slate-200/80 rounded-xl px-3.5 py-2.5 flex items-center space-x-2.5 text-[11px] text-slate-600">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Two-Step Organization Security Pass • Enforced for all user roles
+                </span>
+              </div>
+            </>
+          ) : authMode === 'login' ? (
+            /* ============================================================ */
+            /* STEP 1: SIGN IN CREDENTIALS                                  */
+            /* ============================================================ */
             <>
               <div className="space-y-1">
                 <h2 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight">
                   Sign in to your account
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Enter your Company Code along with your corporate email or Staff ID to continue.
+                  Step 1 of 2 — Enter your credentials, then verify with your Company Login Code.
                 </p>
               </div>
 
               <form
-                onSubmit={handleLoginSubmit}
+                onSubmit={handleLoginStepOne}
                 className="bg-white p-4 sm:p-7 rounded-2xl border border-slate-200/90 shadow-sm space-y-3.5 sm:space-y-4 text-xs"
               >
                 {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
@@ -360,42 +531,6 @@ export default function LoginScreen() {
                     <span>{errorMsg}</span>
                   </div>
                 )}
-
-                {/* Mandatory Company Code */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="block text-slate-700 font-semibold text-[11px]">
-                      Company Code <span className="text-rose-500">*</span>
-                    </label>
-                    <span className="text-[10px] text-emerald-700 font-medium">
-                      Firebase Verified
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showCompanyCode ? 'text' : 'password'}
-                      value={companyCode}
-                      onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
-                      placeholder="Enter organization company code"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-10 py-2.5 text-[13px] sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 transition font-mono uppercase tracking-wider"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCompanyCode(!showCompanyCode)}
-                      aria-label={showCompanyCode ? 'Hide company code' : 'Show company code'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5"
-                    >
-                      {showCompanyCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                  <p className="text-[10px] text-slate-400">
-                    Required — verified live against Firebase before login.
-                  </p>
-                </div>
 
                 {/* Email / Username / Staff ID */}
                 <div className="space-y-1.5">
@@ -469,30 +604,27 @@ export default function LoginScreen() {
                   disabled={isLoading || isLockedOut}
                   className="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center space-x-2 disabled:opacity-50"
                 >
-                  {isLoading ? (
-                    <span>Verifying Access...</span>
-                  ) : isLockedOut ? (
+                  {isLockedOut ? (
                     <span>Locked ({lockoutSeconds}s)</span>
                   ) : (
                     <>
-                      <span>Sign In</span>
+                      <span>Continue to Company Code</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
               </form>
 
-              {/* Reassuring Security Strip */}
               <div className="bg-white/90 border border-slate-200/80 rounded-xl px-3.5 py-2.5 flex items-center space-x-2.5 text-[11px] text-slate-600">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>
-                  Firebase Auth + Organization Company Code Protected • Section 12.2 Access Control
+                  Firebase Auth + Company Login Code Pass • Required for all staff roles
                 </span>
               </div>
             </>
           ) : (
             /* ============================================================ */
-            /* REGISTER NEW USER FORM                                       */
+            /* STEP 1: REGISTER NEW USER FORM                               */
             /* ============================================================ */
             <>
               <div className="space-y-1">
@@ -500,12 +632,12 @@ export default function LoginScreen() {
                   Create staff account
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Enter the organization Company Code to register a verified staff profile.
+                  Step 1 of 2 — Complete your staff details, then verify with the Company Login Code.
                 </p>
               </div>
 
               <form
-                onSubmit={handleRegisterSubmit}
+                onSubmit={handleRegisterStepOne}
                 className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-3.5 text-xs"
               >
                 {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
@@ -526,42 +658,6 @@ export default function LoginScreen() {
                     <span>{errorMsg}</span>
                   </div>
                 )}
-
-                {/* Mandatory Company Code */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="block text-slate-700 font-semibold text-[11px]">
-                      Company Code <span className="text-rose-500">*</span>
-                    </label>
-                    <span className="text-[10px] text-emerald-700 font-medium">
-                      Firebase Verified
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showRegCompanyCode ? 'text' : 'password'}
-                      value={regCompanyCode}
-                      onChange={(e) => setRegCompanyCode(e.target.value.toUpperCase())}
-                      placeholder="Enter organization company code"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-10 py-2.5 text-[13px] sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15 transition font-mono uppercase tracking-wider"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowRegCompanyCode(!showRegCompanyCode)}
-                      aria-label={showRegCompanyCode ? 'Hide company code' : 'Show company code'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5"
-                    >
-                      {showRegCompanyCode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                  <p className="text-[10px] text-slate-400">
-                    Required — verified live against Firebase before account creation.
-                  </p>
-                </div>
 
                 <div className="space-y-1">
                   <label className="block text-slate-700 font-semibold text-[11px]">Full Name</label>
@@ -676,14 +772,8 @@ export default function LoginScreen() {
                   disabled={isLoading || isLockedOut}
                   className="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center space-x-2 disabled:opacity-50"
                 >
-                  {isLoading ? (
-                    <span>Verifying & Creating Account...</span>
-                  ) : (
-                    <>
-                      <UserPlus className="w-4 h-4" />
-                      <span>Create Staff Account</span>
-                    </>
-                  )}
+                  <span>Continue to Company Code</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
             </>
@@ -706,8 +796,8 @@ export default function LoginScreen() {
               <h3 className="font-bold text-sm">IT Security & Access Helpdesk</h3>
             </div>
             <p className="text-slate-600 leading-relaxed text-[11px]">
-              Eagle Eye ERRMS is restricted to authorized organization personnel. Both your{' '}
-              <strong>Company Code</strong> and personal credentials are required for access in accordance with Section 12.2.
+              Eagle Eye ERRMS uses two-step access verification for all staff roles. After entering your login credentials, enter the organization{' '}
+              <strong>Company Login Code</strong> to access the workspace in accordance with Section 12.2.
             </p>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] space-y-1">
               <div>
@@ -717,7 +807,7 @@ export default function LoginScreen() {
                 Internal Extension: <strong className="text-slate-900 font-mono">x4092</strong>
               </div>
               <div className="text-slate-500 text-[10px] pt-1 border-t border-slate-200 mt-1">
-                Contact the Auditor Head, Compliance Head, or IT Security Desk for your active Company Code or password reset.
+                Contact the Auditor Head, Compliance Head, or IT Security Desk for your Company Login Code or password reset.
               </div>
             </div>
             <div className="text-right pt-1">

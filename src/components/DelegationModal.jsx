@@ -316,7 +316,7 @@ export default function DelegationModal({ isOpen, onClose }) {
                   type="text"
                   value={newCompanyCode}
                   onChange={(e) => setNewCompanyCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. EAGLE-SEC-2027"
+                  placeholder="e.g. 2020"
                   autoComplete="off"
                   spellCheck={false}
                   className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-wider text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
