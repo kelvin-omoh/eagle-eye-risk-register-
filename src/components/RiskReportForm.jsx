@@ -112,23 +112,13 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
 
       <form onSubmit={handleInitialFormSubmit} className="bg-white p-3.5 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-5 sm:space-y-6 text-xs">
         
-        {/* Reporter info strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 p-3 bg-slate-50 rounded-lg text-slate-600 border border-slate-100">
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Reporter</span>
-            <span className="font-bold text-slate-800">{currentUser?.name}</span>
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Staff ID</span>
-            <span className="font-mono font-semibold text-slate-800">{currentUser?.staffId}</span>
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Role</span>
-            <span className="font-semibold text-slate-800">{currentUser?.role}</span>
-          </div>
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-slate-400 block">Branch</span>
-            <span className="font-semibold text-slate-800">{currentUser?.branch}</span>
+        {/* Strict Anonymity Protection Strip */}
+        <div className="p-3 bg-emerald-50/60 rounded-lg text-emerald-900 border border-emerald-200/80 flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+            <span className="font-semibold text-xs">
+              Strict Anonymity Enforced — Your name, Staff ID, and branch are never shown on the dashboard or register.
+            </span>
           </div>
         </div>
 

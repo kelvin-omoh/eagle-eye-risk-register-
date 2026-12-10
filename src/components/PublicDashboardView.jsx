@@ -16,7 +16,8 @@ import {
   HelpCircle,
   Eye,
   Building2,
-  DollarSign
+  DollarSign,
+  Lock
 } from 'lucide-react';
 import { INITIAL_KRIS, RISK_CATEGORIES } from '../data/mockData';
 
@@ -313,23 +314,23 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
                       <p className="text-slate-500 text-[11px] line-clamp-2 sm:line-clamp-1 mt-0.5">{risk.description}</p>
 
                       <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px] text-slate-400 pt-1 border-t border-slate-50">
-                        <span>Branch: <strong className="text-slate-700">{risk.reportedBy?.branch}</strong></span>
-                        <span>
-                          Ownership:{' '}
-                          <strong className="text-slate-700">
-                            {(() => {
-                              const isReviewTeam = currentUser?.canReviewAndPublish || 
-                                currentUser?.role === 'Auditor Head' || 
-                                currentUser?.role === 'Compliance Head';
-                              const isAssignedToMe = currentUser?.name && 
-                                risk.assignedOwner && 
-                                risk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase());
-
-                              if (isAssignedToMe) return 'Assigned to You';
-                              if (isReviewTeam) return risk.assignedOwner?.split(' (')[0];
-                              return `${risk.reportedBy?.department || 'Operations'} Unit`;
-                            })()}
-                          </strong>
+                        <span>Identified: <strong className="text-slate-700 font-mono">{risk.dateIdentified}</strong></span>
+                        <span className="inline-flex items-center space-x-1 text-emerald-700 font-semibold">
+                          {(() => {
+                            const isAssignedToMe =
+                              currentUser?.name &&
+                              risk.assignedOwner &&
+                              risk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase());
+                            if (isAssignedToMe) {
+                              return <span className="text-amber-700">Assigned to You</span>;
+                            }
+                            return (
+                              <>
+                                <Lock className="w-2.5 h-2.5 text-emerald-600" />
+                                <span>Anonymous Disclosure</span>
+                              </>
+                            );
+                          })()}
                         </span>
                       </div>
                     </div>
@@ -519,21 +520,15 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
                   <span className="font-bold text-red-600 truncate block">{previewRisk.estimatedFinancialExposure}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 text-[10px] uppercase block">Operational Unit</span>
-                  <span className="font-bold text-slate-900 truncate block">
+                  <span className="text-slate-400 text-[10px] uppercase block">Disclosure</span>
+                  <span className="font-bold text-emerald-700 truncate block">
                     {(() => {
-                      const isReviewTeam =
-                        currentUser?.canReviewAndPublish ||
-                        currentUser?.role === 'Auditor Head' ||
-                        currentUser?.role === 'Compliance Head';
                       const isAssignedToMe =
                         currentUser?.name &&
                         previewRisk.assignedOwner &&
                         previewRisk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase());
-
                       if (isAssignedToMe) return 'Assigned to You';
-                      if (isReviewTeam) return previewRisk.assignedOwner;
-                      return `${previewRisk.reportedBy?.branch || 'Branch Management'} Unit`;
+                      return 'Anonymous';
                     })()}
                   </span>
                 </div>

@@ -614,8 +614,8 @@ export default function MyReportsView({ onNavigateToReport }) {
                                 <span className="text-[11px] font-medium text-slate-700 block leading-tight">
                                   {risk.category}
                                 </span>
-                                <span className="text-[10px] text-slate-400 mt-0.5 block">
-                                  {risk.reportedBy?.branch || 'Branch'}
+                                <span className="text-[10px] text-emerald-700 font-medium mt-0.5 block">
+                                  Anonymous Disclosure
                                 </span>
                               </td>
 
@@ -961,7 +961,7 @@ export default function MyReportsView({ onNavigateToReport }) {
 
                         if (isAssignedToMe) return 'Assigned to You (Action Required)';
                         if (isReviewTeam) return viewingDetailRisk.assignedOwner;
-                        return `${viewingDetailRisk.reportedBy?.branch || 'Branch Management'} (${viewingDetailRisk.reportedBy?.department || 'Operational Unit'})`;
+                        return 'Confidential Oversight Assignment';
                       })()}
                     </p>
                   </div>
@@ -980,7 +980,6 @@ export default function MyReportsView({ onNavigateToReport }) {
                         <span className="font-mono text-slate-400 font-semibold text-[10px] mr-1.5">
                           {log.timestamp}
                         </span>
-                        <span className="font-medium text-slate-800">{log.user}:</span>{' '}
                         <span>{log.action}</span>
                       </div>
                     ))

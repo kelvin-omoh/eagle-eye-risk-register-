@@ -493,7 +493,7 @@ export function generate300Risks(users) {
       isAnonymousToPublic: true,
       publishedAt: isPublished ? `2026-${month}-${day}T11:30:00Z` : null,
       publishedBy: isPublished ? 'Dr. Marcus Vance (Auditor Head)' : null,
-      description: `Surveillance report logged at ${reporter.branch}: ${title}. Requires structured risk treatment under ERRMS guidelines.`,
+      description: `Enterprise surveillance report: ${title}. Requires structured risk treatment under ERRMS guidelines.`,
       circumstances,
       potentialConsequences: consequences,
       estimatedFinancialExposure: exposure,

@@ -75,7 +75,7 @@ export default function MitigationTrackerView() {
                   </p>
                   <div className="text-[11px] text-slate-500 pt-1.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-1">
                     <div>
-                      <span>Operational Unit: <strong className="text-slate-700">{risk.reportedBy?.branch}</strong></span>
+                      <span>Domain: <strong className="text-slate-700">{risk.category}</strong></span>
                       {(() => {
                         const isReviewTeam = currentUser?.canReviewAndPublish || 
                           currentUser?.role === 'Auditor Head' || 

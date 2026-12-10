@@ -36,7 +36,6 @@ export default function CentralRegisterView({ onDiscussRisk }) {
   const { currentUser, risks } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedBranch, setSelectedBranch] = useState('all');
   const [selectedLevel, setSelectedLevel] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
@@ -55,15 +54,6 @@ export default function CentralRegisterView({ onDiscussRisk }) {
   const publishedRisks = useMemo(() => {
     return risks.filter((r) => r.status === 'published');
   }, [risks]);
-
-  // Unique branches extracted from data
-  const availableBranches = useMemo(() => {
-    const set = new Set();
-    publishedRisks.forEach((r) => {
-      if (r.reportedBy?.branch) set.add(r.reportedBy.branch);
-    });
-    return Array.from(set).sort();
-  }, [publishedRisks]);
 
   // Extract available time filtering options across all published risks
   const timeFilterOptions = useMemo(() => {
@@ -87,18 +77,23 @@ export default function CentralRegisterView({ onDiscussRisk }) {
 
   // Filtered & Sorted dataset
   const filtered = useMemo(() => {
+    const isReviewTeam =
+      currentUser?.canReviewAndPublish ||
+      currentUser?.role === 'Auditor Head' ||
+      currentUser?.role === 'Compliance Head';
+
     const result = publishedRisks.filter((risk) => {
-      // 1. Text search
+      // 1. Text search (never expose reporter origin or confidential assignee to general staff)
+      const q = searchTerm.toLowerCase();
       const matchSearch =
-        risk.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        risk.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        risk.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (risk.assignedOwner && risk.assignedOwner.toLowerCase().includes(searchTerm.toLowerCase()));
+        risk.title.toLowerCase().includes(q) ||
+        risk.id.toLowerCase().includes(q) ||
+        risk.description.toLowerCase().includes(q) ||
+        (isReviewTeam && risk.assignedOwner && risk.assignedOwner.toLowerCase().includes(q));
 
       // 2. Facet filters
       const matchCat = selectedCategory === 'all' || risk.category === selectedCategory;
       const matchLevel = selectedLevel === 'all' || risk.riskLevel.toLowerCase() === selectedLevel.toLowerCase();
-      const matchBranch = selectedBranch === 'all' || risk.reportedBy?.branch === selectedBranch;
 
       // 3. Time Horizon filter (Week, Month, Date, Year)
       let matchTime = true;
@@ -115,7 +110,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
         matchTime = String(y) === String(selectedYear);
       }
 
-      return matchSearch && matchCat && matchLevel && matchBranch && matchTime;
+      return matchSearch && matchCat && matchLevel && matchTime;
     });
 
     // 4. Sort
@@ -143,8 +138,8 @@ export default function CentralRegisterView({ onDiscussRisk }) {
     publishedRisks, 
     searchTerm, 
     selectedCategory, 
-    selectedLevel, 
-    selectedBranch,
+    selectedLevel,
+    currentUser,
     timeMode,
     selectedWeek,
     selectedMonth,
@@ -161,16 +156,15 @@ export default function CentralRegisterView({ onDiscussRisk }) {
   const currentRecords = filtered.slice(startIndex, endIndex);
 
   const handleExportCSV = () => {
-    const headers = ['Ref ID', 'Title', 'Category', 'Severity', 'Score', 'Branch', 'Exposure', 'Owner', 'Date'];
+    const headers = ['Ref ID', 'Title', 'Category', 'Severity', 'Score', 'Exposure', 'Disclosure', 'Date'];
     const rows = filtered.map((r) => [
       r.id,
       `"${r.title.replace(/"/g, '""')}"`,
       `"${r.category}"`,
       r.riskLevel,
       r.riskScore,
-      `"${r.reportedBy?.branch || ''}"`,
       `"${r.estimatedFinancialExposure || ''}"`,
-      `"${r.assignedOwner || ''}"`,
+      '"Anonymous Disclosure"',
       r.dateIdentified,
     ]);
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
@@ -311,7 +305,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"
-            placeholder="Search by title, ref ID (e.g. ERRMS-2026-001), description, or owner..."
+            placeholder="Search by title, ref ID (e.g. ERRMS-2026-001), or description..."
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -339,28 +333,12 @@ export default function CentralRegisterView({ onDiscussRisk }) {
             ))}
           </select>
 
-          {/* Branch Filter */}
-          <select
-            value={selectedBranch}
-            onChange={(e) => {
-              setSelectedBranch(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full sm:w-auto py-1.5 px-2.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium text-xs focus:outline-none"
-          >
-            <option value="all">All Branches</option>
-            {availableBranches.map((b, i) => (
-              <option key={i} value={b}>{b}</option>
-            ))}
-          </select>
-
           {/* Reset Filters */}
-          {(searchTerm || selectedCategory !== 'all' || selectedBranch !== 'all' || selectedLevel !== 'all' || timeMode !== 'all') && (
+          {(searchTerm || selectedCategory !== 'all' || selectedLevel !== 'all' || timeMode !== 'all') && (
             <button
               onClick={() => {
                 setSearchTerm('');
                 setSelectedCategory('all');
-                setSelectedBranch('all');
                 setSelectedLevel('all');
                 handleResetTimeFilters();
                 setCurrentPage(1);
@@ -421,8 +399,6 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                       <span className="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded">
                         {risk.category}
                       </span>
-                      <span>•</span>
-                      <span>{risk.reportedBy?.branch || 'Head Office'}</span>
                     </div>
                   </div>
 
@@ -448,25 +424,14 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                         </span>
                       ) : isReviewTeam ? (
                         <span className="text-slate-600 font-semibold">
-                          Owner: {risk.assignedOwner?.split(' (')[0] || 'Unassigned'}
+                          Assignee: {risk.assignedOwner?.split(' (')[0] || 'Unassigned'}
                         </span>
-                      ) : (
-                        <span className="text-slate-600 font-medium">
-                          {risk.reportedBy?.department || 'Operational Unit'}
-                        </span>
-                      )}
+                      ) : null}
 
-                      {isReviewTeam && risk.reportedBy?.name ? (
-                        <span className="inline-flex items-center space-x-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded font-semibold">
-                          <span>{risk.reportedBy.name}</span>
-                          <span className="text-[9px] font-mono">• Audit Access</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center space-x-1 text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-medium">
-                          <Lock className="w-2.5 h-2.5 text-emerald-600" />
-                          <span>Anonymous Staff</span>
-                        </span>
-                      )}
+                      <span className="inline-flex items-center space-x-1 text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-medium">
+                        <Lock className="w-2.5 h-2.5 text-emerald-600" />
+                        <span>Anonymous Disclosure</span>
+                      </span>
                     </div>
 
                     <div className="flex items-center space-x-2 ml-auto">
@@ -508,12 +473,12 @@ export default function CentralRegisterView({ onDiscussRisk }) {
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-4 py-2.5 w-28">Ref ID</th>
-                <th className="px-4 py-2.5">Risk Particulars & Location</th>
+                <th className="px-4 py-2.5">Risk Particulars</th>
                 <th className="px-4 py-2.5 w-44">Category</th>
                 <th className="px-4 py-2.5 w-32">Exposure</th>
                 <th className="px-4 py-2.5 w-28">Severity</th>
-                <th className="px-4 py-2.5 w-44">Operational Ownership</th>
-                <th className="px-4 py-2.5 w-32">Submitter</th>
+                <th className="px-4 py-2.5 w-44">Mitigation Assignment</th>
+                <th className="px-4 py-2.5 w-36">Disclosure</th>
                 <th className="px-4 py-2.5 text-right w-20">Action</th>
               </tr>
             </thead>
@@ -544,13 +509,13 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                         {risk.id}
                       </td>
 
-                      {/* Title & Branch */}
+                      {/* Title & Date */}
                       <td className="px-4 py-3 max-w-sm">
                         <p className="font-bold text-slate-900 truncate group-hover:text-emerald-800 transition">
                           {risk.title}
                         </p>
-                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                          {risk.reportedBy?.branch} • {risk.dateIdentified}
+                        <p className="text-[11px] text-slate-400 truncate mt-0.5 font-mono">
+                          Identified: {risk.dateIdentified}
                         </p>
                       </td>
 
@@ -573,7 +538,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                         </span>
                       </td>
 
-                      {/* Operational Ownership & Confidential Assignment */}
+                      {/* Mitigation Assignment (Confidential) */}
                       <td className="px-4 py-3 whitespace-nowrap">
                         {(() => {
                           const isReviewTeam = currentUser?.canReviewAndPublish || 
@@ -596,64 +561,29 @@ export default function CentralRegisterView({ onDiscussRisk }) {
 
                           if (isReviewTeam) {
                             return (
-                              <div className="text-[11px]">
-                                <span className="font-semibold text-slate-800 block">
-                                  {risk.assignedOwner?.split(' (')[0] || 'Unassigned'}
-                                </span>
-                                <span className="text-[10px] text-slate-400 block">
-                                  {risk.reportedBy?.branch}
-                                </span>
-                              </div>
+                              <span className="text-[11px] font-semibold text-slate-800 block">
+                                {risk.assignedOwner?.split(' (')[0] || 'Unassigned'}
+                              </span>
                             );
                           }
 
-                          // General Staff & Transparent Public View:
-                          // Shows Branch & Department Operational Ownership, keeping individual identity confidential
                           return (
-                            <div className="text-[11px]">
-                              <span className="font-medium text-slate-700 block">
-                                {risk.reportedBy?.branch || 'Branch Management'}
-                              </span>
-                              <span className="text-[10px] text-slate-400 block">
-                                {risk.reportedBy?.department || 'Operational Unit'}
-                              </span>
-                            </div>
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              Confidential Assignment
+                            </span>
                           );
                         })()}
                       </td>
 
-                      {/* Submitter (Visible to Reviewers/Auditors/Compliance, Anonymous to all general staff) */}
+                      {/* Strict Anonymous Disclosure */}
                       <td className="px-4 py-3 whitespace-nowrap">
-                        {(() => {
-                          const isReviewTeam = currentUser?.canReviewAndPublish || 
-                            currentUser?.role === 'Auditor Head' || 
-                            currentUser?.role === 'Compliance Head';
-
-                          if (isReviewTeam && risk.reportedBy?.name) {
-                            return (
-                              <div className="text-[11px]" title="Audit Access: Original submitter identity visible to Reviewers & Compliance">
-                                <span className="font-semibold text-slate-800 block truncate max-w-[130px]">
-                                  {risk.reportedBy.name}
-                                </span>
-                                <span className="text-[9px] text-emerald-700 font-mono font-medium flex items-center space-x-0.5">
-                                  <span>{risk.reportedBy.staffId || 'Staff'}</span>
-                                  <span className="text-slate-300">•</span>
-                                  <span>Audit Access</span>
-                                </span>
-                              </div>
-                            );
-                          }
-
-                          return (
-                            <span 
-                              title="Section 4.5 Whistleblower Protection: Submitter identity is masked anonymously to all general staff"
-                              className="inline-flex items-center space-x-1 text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 text-[10px] font-medium"
-                            >
-                              <Lock className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>Anonymous Staff</span>
-                            </span>
-                          );
-                        })()}
+                        <span 
+                          title="Section 4.5 Strict Anonymity: Reporter identity and origin are permanently sealed"
+                          className="inline-flex items-center space-x-1 text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 text-[10px] font-medium"
+                        >
+                          <Lock className="w-2.5 h-2.5 text-emerald-600" />
+                          <span>Anonymous Disclosure</span>
+                        </span>
                       </td>
 
                       {/* Action */}
@@ -777,44 +707,20 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                   <span className="font-bold text-red-600 text-sm mt-0.5 block truncate">{viewRisk.estimatedFinancialExposure || 'N/A'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Branch Location</span>
-                  <span className="font-semibold text-slate-800 text-xs mt-0.5 block truncate">{viewRisk.reportedBy?.branch}</span>
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Date Identified</span>
+                  <span className="font-mono font-semibold text-slate-800 text-xs mt-0.5 block truncate">{viewRisk.dateIdentified}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Submitter Identity</span>
-                  {(() => {
-                    const isReviewTeam = currentUser?.canReviewAndPublish || 
-                      currentUser?.role === 'Auditor Head' || 
-                      currentUser?.role === 'Compliance Head';
-
-                    if (isReviewTeam && viewRisk.reportedBy?.name) {
-                      return (
-                        <div className="mt-0.5">
-                          <span className="font-bold text-slate-900 text-xs block truncate">
-                            {viewRisk.reportedBy.name}
-                          </span>
-                          <span className="text-[10px] text-emerald-700 font-mono font-semibold block">
-                            ID: {viewRisk.reportedBy.staffId} • {viewRisk.reportedBy.designation || 'Staff'}
-                          </span>
-                          <span className="text-[9px] text-slate-400 block italic">
-                            (Review Team Access)
-                          </span>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div className="mt-0.5">
-                        <span className="font-semibold text-emerald-800 text-xs flex items-center justify-center space-x-1">
-                          <Lock className="w-3 h-3 text-emerald-600" />
-                          <span>Anonymous Staff</span>
-                        </span>
-                        <span className="text-[9px] text-slate-400 block">
-                          Section 4.5 Protected
-                        </span>
-                      </div>
-                    );
-                  })()}
+                  <span className="text-[10px] text-slate-400 uppercase font-semibold block">Disclosure Status</span>
+                  <div className="mt-0.5">
+                    <span className="font-semibold text-emerald-800 text-xs flex items-center justify-center space-x-1">
+                      <Lock className="w-3 h-3 text-emerald-600" />
+                      <span>Anonymous</span>
+                    </span>
+                    <span className="text-[9px] text-slate-400 block">
+                      Section 4.5 Protected
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -869,7 +775,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                         
                         if (isAssignedToCurrentUser) return 'Assigned to You (Action Required)';
                         if (isReviewTeam) return `Assigned: ${viewRisk.assignedOwner}`;
-                        return `${viewRisk.reportedBy?.branch || 'Branch Management'} Unit`;
+                        return 'Confidential Oversight Assignment';
                       })()}
                     </strong>
                   </span>
@@ -881,11 +787,20 @@ export default function CentralRegisterView({ onDiscussRisk }) {
               <div>
                 <h4 className="font-bold text-slate-800 mb-1.5">System Audit Trail (Chapter 12):</h4>
                 <div className="space-y-1 border-l-2 border-slate-200 pl-3">
-                  {viewRisk.auditLogs?.map((log, i) => (
-                    <div key={i} className="text-[11px] text-slate-600">
-                      <span className="font-mono text-slate-400">{log.timestamp}</span> — {log.action}
-                    </div>
-                  ))}
+                  {viewRisk.auditLogs?.map((log, i) => {
+                    const isReviewTeam =
+                      currentUser?.canReviewAndPublish ||
+                      currentUser?.role === 'Auditor Head' ||
+                      currentUser?.role === 'Compliance Head';
+                    const safeAction = isReviewTeam
+                      ? log.action
+                      : String(log.action || '').replace(/assigned owner to [^.]+\.?/gi, 'mitigation ownership assigned.');
+                    return (
+                      <div key={i} className="text-[11px] text-slate-600">
+                        <span className="font-mono text-slate-400">{log.timestamp}</span> — {safeAction}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
