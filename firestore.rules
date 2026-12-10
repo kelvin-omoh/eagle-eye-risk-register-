@@ -33,5 +33,11 @@ service cloud.firestore {
       allow read, create, update: if true;
       allow delete: if false;
     }
+
+    // Organization Security & Access Configuration (Company Code)
+    match /settings/{docId} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
   }
 }

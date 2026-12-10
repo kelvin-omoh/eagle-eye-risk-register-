@@ -331,7 +331,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     .replace(/^-+|-+$/g, '');
 
   return (
-    <div className="flex h-[calc(100dvh-8rem)] min-h-[30rem] md:h-[calc(100dvh-7.5rem)] md:min-h-0 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden text-xs">
+    <div className="flex h-[calc(100dvh-9.5rem)] min-h-[26rem] md:h-[calc(100dvh-7.5rem)] md:min-h-0 bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden text-xs">
       
       {/* ============================================================== */}
       {/* 1. LEFT WORKSPACE RAIL                                         */}
@@ -806,7 +806,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                   return (
                     <div
                       key={msg.id}
-                      className={`flex items-end space-x-2.5 max-w-[82%] sm:max-w-[70%] ${
+                      className={`flex items-end space-x-2 max-w-[88%] sm:max-w-[75%] ${
                         isMine ? 'ml-auto flex-row-reverse space-x-reverse' : 'mr-auto'
                       }`}
                     >
@@ -908,10 +908,10 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
         </div>
 
         {/* Elevated Message Composer */}
-        <div className="p-4 bg-white border-t border-slate-200/80 shrink-0">
+        <div className="p-2.5 sm:p-4 bg-white border-t border-slate-200/80 shrink-0">
           <form
             onSubmit={handleSendMessage}
-            className="bg-slate-50 border border-slate-200/90 focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/15 rounded-2xl p-2.5 transition-all"
+            className="bg-slate-50 border border-slate-200/90 focus-within:border-emerald-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-emerald-500/15 rounded-2xl p-2 sm:p-2.5 transition-all"
           >
             {/* Attached Risk Pill */}
             {attachedRisk && (
@@ -948,8 +948,8 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
             />
 
             {/* Composer Toolbar */}
-            <div className="flex items-center justify-between pt-2 mt-1 border-t border-slate-200/60">
-              <div className="flex items-center space-x-1.5 relative">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 mt-1 border-t border-slate-200/60">
+              <div className="flex items-center space-x-1 sm:space-x-1.5 relative">
                 
                 {/* Attach Risk Button */}
                 <button
@@ -958,7 +958,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                     setIsRiskPickerOpen(!isRiskPickerOpen);
                     setIsTemplatesOpen(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition flex items-center space-x-1.5 ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-semibold transition flex items-center space-x-1.5 ${
                     attachedRisk || isRiskPickerOpen
                       ? 'bg-emerald-100 text-emerald-800'
                       : 'text-slate-600 hover:bg-slate-200/70'
@@ -975,7 +975,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                     setIsTemplatesOpen(!isTemplatesOpen);
                     setIsRiskPickerOpen(false);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition flex items-center space-x-1.5 ${
+                  className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-semibold transition flex items-center space-x-1.5 ${
                     isTemplatesOpen ? 'bg-amber-100 text-amber-800' : 'text-slate-600 hover:bg-slate-200/70'
                   }`}
                 >
@@ -985,7 +985,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
 
                 {/* Risk Picker Popover */}
                 {isRiskPickerOpen && (
-                  <div className="absolute bottom-10 left-0 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-50">
+                  <div className="fixed inset-x-3 bottom-24 sm:absolute sm:inset-auto sm:bottom-10 sm:left-0 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 p-3 z-50">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="font-bold text-slate-900">Tag a Risk Report</span>
                       <button type="button" onClick={() => setIsRiskPickerOpen(false)} className="text-slate-400 hover:text-slate-600">
@@ -1035,7 +1035,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
 
                 {/* Templates Popover */}
                 {isTemplatesOpen && (
-                  <div className="absolute bottom-10 left-20 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 space-y-1">
+                  <div className="fixed inset-x-3 bottom-24 sm:absolute sm:inset-auto sm:bottom-10 sm:left-20 sm:w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 space-y-1">
                     <div className="px-2 py-1 flex items-center justify-between border-b border-slate-100">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quick Templates</span>
                       <button type="button" onClick={() => setIsTemplatesOpen(false)} className="text-slate-400 hover:text-slate-600">
@@ -1086,7 +1086,12 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
       {/* 3. RIGHT CONTEXT DRAWER (STAFF DOSSIER OR CHANNEL GOVERNANCE)  */}
       {/* ============================================================== */}
       {isInfoOpen && (activeColleague || activeChannel) && (
-        <aside className="fixed inset-y-0 right-0 z-40 w-72 border-l border-slate-200/80 bg-white flex flex-col shrink-0 p-5 space-y-5 overflow-y-auto shadow-2xl xl:static xl:shadow-none">
+        <>
+          <div
+            onClick={() => setIsInfoOpen(false)}
+            className="fixed inset-0 bg-slate-950/35 z-30 xl:hidden"
+          />
+          <aside className="fixed inset-y-0 right-0 z-40 w-[88vw] max-w-[300px] sm:w-72 border-l border-slate-200/80 bg-white flex flex-col shrink-0 p-5 space-y-5 overflow-y-auto shadow-2xl xl:static xl:shadow-none xl:w-72">
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-900 text-xs">
               {activeChannel ? 'Channel Governance' : 'Staff Dossier'}
@@ -1185,14 +1190,15 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
             </div>
           )}
         </aside>
+        </>
       )}
 
       {/* ============================================================== */}
       {/* 4. MODAL: CREATE NEW CHANNEL (DELEGATED / AUTHORIZED ONLY)     */}
       {/* ============================================================== */}
       {isCreateChannelOpen && canCreateChannel && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90dvh] overflow-y-auto">
             <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Hash className="w-4 h-4 text-emerald-400" />
@@ -1280,8 +1286,8 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
       {/* 5. MODAL: INSPECT RISK DETAILS DIRECTLY FROM MESSENGER         */}
       {/* ============================================================== */}
       {inspectingRisk && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90dvh] overflow-hidden flex flex-col">
             <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center space-x-2">
                 <span className="font-mono text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/60">

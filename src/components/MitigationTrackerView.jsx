@@ -51,7 +51,7 @@ export default function MitigationTrackerView() {
           return (
             <div
               key={risk.id}
-              className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between"
+              className="bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-3 flex flex-col justify-between"
             >
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between">
@@ -125,14 +125,14 @@ export default function MitigationTrackerView() {
 
       {/* Edit Modal */}
       {selectedRisk && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md p-6 space-y-4 text-xs">
-            <div className="flex justify-between items-start border-b border-slate-100 pb-3">
-              <div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
+            <div className="flex justify-between items-start gap-2 border-b border-slate-100 pb-3">
+              <div className="min-w-0">
                 <span className="font-mono text-slate-400 text-xs">{selectedRisk.id}</span>
                 <h3 className="text-base font-bold text-slate-900">Update Action Progress</h3>
               </div>
-              <button onClick={() => setSelectedRisk(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setSelectedRisk(null)} className="text-slate-400 hover:text-slate-600 p-1">✕</button>
             </div>
 
             <div className="space-y-3">
@@ -146,7 +146,7 @@ export default function MitigationTrackerView() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Target Date:</label>
                   <input
@@ -171,16 +171,16 @@ export default function MitigationTrackerView() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 flex justify-end space-x-2">
+            <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <button
                 onClick={() => setSelectedRisk(null)}
-                className="px-3.5 py-1.5 text-slate-600 hover:text-slate-900 font-semibold"
+                className="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 text-slate-600 hover:text-slate-900 font-semibold border sm:border-0 border-slate-200 rounded-lg"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSave}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg font-semibold"
+                className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 sm:py-1.5 rounded-lg font-semibold"
               >
                 Save
               </button>

@@ -36,8 +36,8 @@ export default function TimeFilterControls({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         
         {/* Time Mode Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center space-x-1">
+        <div className="flex overflow-x-auto sm:flex-wrap items-center gap-1.5 pb-1 sm:pb-0">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center space-x-1 shrink-0">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
             <span>Time Horizon:</span>
           </span>
@@ -54,7 +54,7 @@ export default function TimeFilterControls({
               <button
                 key={mode.id}
                 onClick={() => setTimeMode(mode.id)}
-                className={`text-xs font-semibold px-2.5 py-1 rounded-lg transition ${
+                className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg transition ${
                   isActive
                     ? 'bg-slate-900 text-white shadow-xs'
                     : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600'
@@ -68,7 +68,7 @@ export default function TimeFilterControls({
           {isTimeFiltered && onResetTimeFilters && (
             <button
               onClick={onResetTimeFilters}
-              className="text-[11px] font-semibold text-rose-600 hover:text-rose-800 ml-1 px-2 py-0.5 rounded hover:bg-rose-50 transition inline-flex items-center space-x-1"
+              className="shrink-0 text-[11px] font-semibold text-rose-600 hover:text-rose-800 ml-1 px-2 py-0.5 rounded hover:bg-rose-50 transition inline-flex items-center space-x-1"
               title="Reset Time Filters to All Time"
             >
               <RotateCcw className="w-3 h-3" />
@@ -78,16 +78,16 @@ export default function TimeFilterControls({
         </div>
 
         {/* Sort & Group Controls */}
-        <div className="flex items-center space-x-2 self-start lg:self-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           
           {/* Sort By Dropdown */}
-          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs">
+          <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 sm:py-1 text-xs flex-1 sm:flex-none min-w-0">
             <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span className="text-slate-400 font-medium text-[11px] hidden sm:inline">Sort:</span>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-transparent text-slate-800 font-semibold focus:outline-none cursor-pointer text-xs"
+              className="w-full min-w-0 truncate bg-transparent text-slate-800 font-semibold focus:outline-none cursor-pointer text-xs"
             >
               <option value="date-desc">Date (Newest First)</option>
               <option value="date-asc">Date (Oldest First)</option>
@@ -99,13 +99,13 @@ export default function TimeFilterControls({
 
           {/* Group By (if provided) */}
           {setGroupBy && (
-            <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs">
+            <div className="flex items-center space-x-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 sm:py-1 text-xs flex-1 sm:flex-none min-w-0">
               <Layers className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <span className="text-slate-400 font-medium text-[11px] hidden sm:inline">Group:</span>
               <select
                 value={groupBy}
                 onChange={(e) => setGroupBy(e.target.value)}
-                className="bg-transparent text-slate-800 font-semibold focus:outline-none cursor-pointer text-xs"
+                className="w-full min-w-0 truncate bg-transparent text-slate-800 font-semibold focus:outline-none cursor-pointer text-xs"
               >
                 <option value="none">No Grouping</option>
                 <option value="week">Group by Week</option>
@@ -131,7 +131,7 @@ export default function TimeFilterControls({
               <select
                 value={selectedWeek}
                 onChange={(e) => setSelectedWeek(e.target.value)}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                className="w-full sm:w-auto max-w-full bg-white border border-slate-200 rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="all">All Weeks</option>
                 {filterOptions.weeks.map((w) => (
@@ -158,7 +158,7 @@ export default function TimeFilterControls({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                className="w-full sm:w-auto max-w-full bg-white border border-slate-200 rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="all">All Months</option>
                 {filterOptions.months.map((m) => (
@@ -186,13 +186,13 @@ export default function TimeFilterControls({
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                className="w-full sm:w-auto max-w-full bg-white border border-slate-200 rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
               />
               <span className="text-slate-400 text-xs">or choose from logged dates:</span>
               <select
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500 max-w-[200px]"
+                className="w-full sm:w-auto max-w-full sm:max-w-[200px] bg-white border border-slate-200 rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="">Choose Logged Date...</option>
                 {filterOptions.dates.slice(0, 30).map((d) => (
@@ -219,7 +219,7 @@ export default function TimeFilterControls({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                className="w-full sm:w-auto max-w-full bg-white border border-slate-200 rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium text-slate-800 focus:ring-1 focus:ring-emerald-500"
               >
                 <option value="all">All Available Years</option>
                 {filterOptions.years.map((y) => (

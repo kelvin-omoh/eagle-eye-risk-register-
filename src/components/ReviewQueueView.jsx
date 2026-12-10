@@ -152,13 +152,13 @@ export default function ReviewQueueView() {
           {pendingRisks.map((risk) => (
             <div
               key={risk.id}
-              className="bg-white rounded-xl border border-slate-200/90 p-5 hover:border-slate-300 transition shadow-sm space-y-3"
+              className="bg-white rounded-xl border border-slate-200/90 p-3.5 sm:p-5 hover:border-slate-300 transition shadow-sm space-y-3"
             >
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
                 
                 {/* Left Narrative */}
                 <div className="space-y-2 flex-1 min-w-0">
-                  <div className="flex items-center space-x-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/60">
                       {risk.id}
                     </span>
@@ -175,13 +175,13 @@ export default function ReviewQueueView() {
                   <p className="text-xs text-slate-600 leading-relaxed">{risk.description}</p>
 
                   {/* Submitter Identification Card (Visible to Review Team) */}
-                  <div className="p-3 bg-emerald-50/40 border border-emerald-200/80 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center space-x-2.5">
+                  <div className="p-3 bg-emerald-50/40 border border-emerald-200/80 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                    <div className="flex items-center space-x-2.5 min-w-0">
                       <div className="w-7 h-7 rounded-full bg-emerald-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         {risk.reportedBy?.name ? risk.reportedBy.name.split(' ').map(n => n[0]).join('') : 'ST'}
                       </div>
-                      <div>
-                        <div className="flex items-center space-x-1.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[10px] uppercase font-bold text-emerald-800">Submitter:</span>
                           <strong className="text-slate-900 font-bold">{risk.reportedBy?.name || 'Staff Member'}</strong>
                           <span className="font-mono text-[10px] text-slate-500 font-semibold bg-white px-1.5 py-0.2 rounded border border-slate-200">
@@ -194,7 +194,7 @@ export default function ReviewQueueView() {
                       </div>
                     </div>
 
-                    <div className="text-right text-[11px] font-mono font-semibold text-slate-700">
+                    <div className="text-left sm:text-right text-[11px] font-mono font-semibold text-slate-700 pt-1.5 sm:pt-0 border-t sm:border-0 border-emerald-200/60">
                       <span>Est. Exposure: </span>
                       <strong className="text-slate-900">{risk.estimatedFinancialExposure || 'N/A'}</strong>
                     </div>
@@ -203,17 +203,17 @@ export default function ReviewQueueView() {
                 </div>
 
                 {/* Right Action */}
-                <div className="shrink-0 flex items-center space-x-2 self-end sm:self-center">
+                <div className="shrink-0 w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-2 sm:self-center">
                   <button
                     onClick={() => setEditingRisk(risk)}
-                    className="bg-slate-900 hover:bg-black text-white text-xs font-semibold px-3 py-2 rounded-lg transition inline-flex items-center space-x-1.5 shadow-sm"
+                    className="w-full sm:w-auto justify-center bg-slate-900 hover:bg-black text-white text-xs font-semibold px-3 py-2 rounded-lg transition inline-flex items-center space-x-1.5 shadow-sm"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Edit</span>
                   </button>
                   <button
                     onClick={() => openReviewModal(risk)}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition inline-flex items-center space-x-1.5 shadow-sm"
+                    className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition inline-flex items-center space-x-1.5 shadow-sm"
                   >
                     <Sliders className="w-3.5 h-3.5" />
                     <span>Review & Publish</span>
@@ -228,26 +228,26 @@ export default function ReviewQueueView() {
 
       {/* 4. Detailed Review & Publish Modal */}
       {selectedRisk && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90dvh] overflow-y-auto">
             
-            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between sticky top-0 z-10">
-              <div className="flex items-center space-x-2">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-900 text-white flex items-center justify-between gap-2 sticky top-0 z-10">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span className="font-mono text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/60">
                   {selectedRisk.id}
                 </span>
-                <span className="text-slate-400">•</span>
-                <h3 className="text-sm font-bold text-white">Audit Review & Risk Calibration</h3>
+                <span className="text-slate-400 hidden sm:inline">•</span>
+                <h3 className="text-xs sm:text-sm font-bold text-white truncate">Audit Review & Risk Calibration</h3>
               </div>
               <button
                 onClick={() => setSelectedRisk(null)}
-                className="text-slate-400 hover:text-white p-1 rounded transition"
+                className="text-slate-400 hover:text-white p-1 rounded transition shrink-0"
               >
                 ✕
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs">
+            <div className="p-4 sm:p-6 space-y-4 text-xs">
               
               {/* Submitter Intelligence Dossier */}
               <div className="bg-emerald-50/60 p-3.5 rounded-lg border border-emerald-200/80 space-y-2">
@@ -308,7 +308,7 @@ export default function ReviewQueueView() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-1">
                   <div>
                     <label className="block text-slate-600 font-semibold mb-1 text-[11px]">
                       Likelihood: {likelihood} ({LIKELIHOOD_LEVELS[likelihood - 1]?.name})
@@ -383,15 +383,15 @@ export default function ReviewQueueView() {
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
                 <button
                   onClick={() => setSelectedRisk(null)}
-                  className="px-4 py-2 text-slate-600 hover:text-slate-900 font-semibold"
+                  className="w-full sm:w-auto px-4 py-2 text-slate-600 hover:text-slate-900 font-semibold border sm:border-0 border-slate-200 rounded-lg"
                 >
                   Cancel
                 </button>
 
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
@@ -399,7 +399,7 @@ export default function ReviewQueueView() {
                       setSelectedRisk(null);
                       setEditingRisk(target);
                     }}
-                    className="bg-slate-900 hover:bg-black text-white px-4 py-2 rounded-lg font-semibold transition flex items-center space-x-1.5 shadow-sm"
+                    className="w-full sm:w-auto justify-center bg-slate-900 hover:bg-black text-white px-4 py-2 rounded-lg font-semibold transition flex items-center space-x-1.5 shadow-sm"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Edit Full Report</span>
@@ -407,7 +407,7 @@ export default function ReviewQueueView() {
 
                   <button
                     onClick={handlePublish}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-lg font-semibold transition flex items-center space-x-1.5 shadow-sm"
+                    className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded-lg font-semibold transition flex items-center space-x-1.5 shadow-sm"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Publish Risk to Register</span>

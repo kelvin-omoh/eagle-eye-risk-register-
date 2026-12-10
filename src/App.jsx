@@ -88,7 +88,7 @@ function DashboardLayout() {
   };
 
   return (
-    <div className="flex h-dvh bg-[#F4F7F5] overflow-hidden">
+    <div className="flex h-dvh bg-[#F4F7F5] overflow-x-hidden overflow-y-hidden">
       
       {/* Sleek Dark Obsidian / Green Sidebar */}
       <Sidebar
@@ -154,7 +154,7 @@ function DashboardLayout() {
         )}
 
         {/* Tab Specific Content */}
-        <div className="flex-1 min-w-0 p-3 sm:p-5 md:p-6 pb-20 md:pb-6 space-y-5">
+        <div className="flex-1 min-w-0 p-2.5 sm:p-5 md:p-6 pb-20 md:pb-6 space-y-4 sm:space-y-5">
           {currentTab === 'dashboard' && (
             <PublicDashboardView
               onNavigateToReport={navigateToReport}
@@ -200,7 +200,7 @@ function DashboardLayout() {
         </div>
 
         {/* Footer */}
-        <footer className="bg-white border-t border-gray-200 py-3 sm:py-4 px-3 sm:px-8 text-[10px] sm:text-xs text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-3 mt-auto">
+        <footer className="bg-white border-t border-gray-200 py-3 sm:py-4 px-3 sm:px-8 text-[10px] sm:text-xs text-gray-500 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 mt-auto">
           <div className="flex items-center space-x-2">
             <Shield className="w-4 h-4 text-emerald-600" />
             <span className="font-semibold text-gray-700">Eagle Eye ERRMS v1.0</span>
@@ -234,63 +234,63 @@ function DashboardLayout() {
       />
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around">
         <button
           type="button"
           onClick={() => setCurrentTab('dashboard')}
-          className={`flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 rounded-xl text-[10px] font-semibold transition ${
             currentTab === 'dashboard' ? 'text-emerald-700' : 'text-slate-500'
           }`}
         >
           <LayoutDashboard className="w-4 h-4 mb-0.5" />
-          <span>Home</span>
+          <span className="truncate">Home</span>
         </button>
 
         <button
           type="button"
           onClick={() => setCurrentTab('register')}
-          className={`flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 rounded-xl text-[10px] font-semibold transition ${
             currentTab === 'register' ? 'text-emerald-700' : 'text-slate-500'
           }`}
         >
           <BookOpen className="w-4 h-4 mb-0.5" />
-          <span>Register</span>
+          <span className="truncate">Register</span>
         </button>
 
         <button
           type="button"
           onClick={() => setCurrentTab('report')}
-          className="flex flex-col items-center justify-center px-3 py-1 -mt-4"
+          className="flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 -mt-4"
         >
           <div className="w-10 h-10 rounded-full bg-emerald-600 text-white shadow-md flex items-center justify-center ring-4 ring-white">
             <PlusCircle className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-semibold text-emerald-700 mt-0.5">Report</span>
+          <span className="text-[10px] font-semibold text-emerald-700 mt-0.5 truncate">Report</span>
         </button>
 
         <button
           type="button"
           onClick={() => setCurrentTab('messages')}
-          className={`relative flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+          className={`relative flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 rounded-xl text-[10px] font-semibold transition ${
             currentTab === 'messages' ? 'text-emerald-700' : 'text-slate-500'
           }`}
         >
           <MessageSquare className="w-4 h-4 mb-0.5" />
           {unreadMessagesCount > 0 && (
-            <span className="absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+            <span className="absolute top-0.5 right-3.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
           )}
-          <span>Chat</span>
+          <span className="truncate">Chat</span>
         </button>
 
         <button
           type="button"
           onClick={() => setCurrentTab('profile')}
-          className={`flex flex-col items-center justify-center px-3 py-1 rounded-xl text-[10px] font-semibold transition ${
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 rounded-xl text-[10px] font-semibold transition ${
             currentTab === 'profile' ? 'text-emerald-700' : 'text-slate-500'
           }`}
         >
           <User className="w-4 h-4 mb-0.5" />
-          <span>Profile</span>
+          <span className="truncate">Profile</span>
         </button>
       </nav>
 

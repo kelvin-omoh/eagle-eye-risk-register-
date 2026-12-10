@@ -38,10 +38,63 @@ export default function FraudRegisterView() {
         </div>
       </div>
 
-      {/* Table */}
+      {/* Mobile Card List (< md) & Desktop Table (md+) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs">
-        <p className="sm:hidden px-4 pt-3 text-[10px] text-slate-400">Swipe horizontally to view all columns.</p>
-        <div className="overflow-x-auto">
+        {/* Mobile Stacked Cards */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {filtered.length === 0 ? (
+            <div className="p-6 text-center text-slate-400">No matching fraud or incident records found.</div>
+          ) : (
+            filtered.map((record) => (
+              <div
+                key={record.id}
+                onClick={() => setSelectedRecord(record)}
+                className="p-3.5 space-y-2.5 active:bg-slate-50 transition cursor-pointer"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="font-mono font-semibold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
+                    {record.id}
+                  </span>
+                  <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-medium">
+                    {record.status}
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="font-bold text-slate-900 text-xs leading-snug">{record.natureOfAllegation}</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {record.branch} • {record.dateReported}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-lg border border-slate-100 text-center">
+                  <div>
+                    <span className="text-[9px] uppercase text-slate-400 block">Est. Loss</span>
+                    <span className="font-bold text-slate-900 truncate block">{record.estimatedFinancialExposure}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] uppercase text-slate-400 block">Recovered</span>
+                    <span className="font-bold text-emerald-700 truncate block">{record.amountRecovered}</span>
+                  </div>
+                  <div className="flex items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedRecord(record);
+                      }}
+                      className="text-xs font-semibold text-emerald-800 hover:text-emerald-900 underline"
+                    >
+                      Details
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
         <table className="w-full min-w-[900px] text-left">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
@@ -109,7 +162,7 @@ export default function FraudRegisterView() {
             </div>
 
             <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-100 text-center">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-100 text-left sm:text-center">
                 <div>
                   <span className="text-slate-400 text-[10px] uppercase block">Exposure</span>
                   <span className="font-bold text-slate-900">{selectedRecord.estimatedFinancialExposure}</span>

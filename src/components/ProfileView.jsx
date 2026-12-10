@@ -190,7 +190,7 @@ export default function ProfileView() {
         {/* ============================================================== */}
         {/* 1. IDENTITY & PHOTO                                            */}
         {/* ============================================================== */}
-        <section className="py-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <section className="py-5 md:py-8 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
           <div className="md:col-span-4 space-y-1">
             <h2 className="text-sm font-semibold text-slate-900">Profile Photo & Identity</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -198,13 +198,13 @@ export default function ProfileView() {
             </p>
           </div>
 
-          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-5 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
               
               {/* Avatar + Name Summary */}
-              <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-3.5 sm:space-x-4 min-w-0">
                 <div className="relative shrink-0">
-                  <div className="w-20 h-20 rounded-full bg-slate-100 text-slate-800 font-semibold text-xl flex items-center justify-center ring-1 ring-slate-900/10 overflow-hidden">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-100 text-slate-800 font-semibold text-lg sm:text-xl flex items-center justify-center ring-1 ring-slate-900/10 overflow-hidden">
                     {profileImage ? (
                       <img src={profileImage} alt={name} className="w-full h-full object-cover" />
                     ) : (
@@ -239,7 +239,7 @@ export default function ProfileView() {
               </div>
 
               {/* Photo Actions */}
-              <div className="flex items-center space-x-2 shrink-0">
+              <div className="flex items-center space-x-2 w-full sm:w-auto shrink-0">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -251,7 +251,7 @@ export default function ProfileView() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isProcessingImg}
-                  className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium shadow-2xs transition"
+                  className="flex-1 sm:flex-none justify-center px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium shadow-2xs transition"
                 >
                   {isProcessingImg ? 'Uploading...' : profileImage ? 'Change photo' : 'Upload photo'}
                 </button>
@@ -274,7 +274,7 @@ export default function ProfileView() {
         {/* ============================================================== */}
         {/* 2. PERSONAL & CONTACT DETAILS                                  */}
         {/* ============================================================== */}
-        <section className="py-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <section className="py-5 md:py-8 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
           <div className="md:col-span-4 space-y-1">
             <h2 className="text-sm font-semibold text-slate-900">Personal Details</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -282,7 +282,7 @@ export default function ProfileView() {
             </p>
           </div>
 
-          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-700 block">Full name</label>
@@ -339,7 +339,7 @@ export default function ProfileView() {
         {/* ============================================================== */}
         {/* 3. ORGANIZATIONAL PLACEMENT                                    */}
         {/* ============================================================== */}
-        <section className="py-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <section className="py-5 md:py-8 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
           <div className="md:col-span-4 space-y-1">
             <h2 className="text-sm font-semibold text-slate-900">Organizational Placement</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -347,7 +347,7 @@ export default function ProfileView() {
             </p>
           </div>
 
-          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-700 block">Department / Unit</label>
               <input
@@ -385,7 +385,7 @@ export default function ProfileView() {
         {/* ============================================================== */}
         {/* 4. BIOGRAPHY                                                   */}
         {/* ============================================================== */}
-        <section className="py-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        <section className="py-5 md:py-8 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 items-start">
           <div className="md:col-span-4 space-y-1">
             <h2 className="text-sm font-semibold text-slate-900">About</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -393,7 +393,7 @@ export default function ProfileView() {
             </p>
           </div>
 
-          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-5 shadow-2xs space-y-2">
+          <div className="md:col-span-8 bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-2">
             <textarea
               rows={4}
               maxLength={280}
@@ -412,17 +412,17 @@ export default function ProfileView() {
         {/* ============================================================== */}
         {/* FOOTER ACTION BAR                                              */}
         {/* ============================================================== */}
-        <div className="pt-6 flex items-center justify-between">
+        <div className="pt-5 sm:pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
             Staff ID and official role are system-managed.
           </span>
 
-          <div className="flex items-center space-x-2.5">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             {isDirty && (
               <button
                 type="button"
                 onClick={handleDiscardChanges}
-                className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition flex items-center space-x-1.5"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition flex items-center space-x-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Discard</span>
@@ -431,7 +431,7 @@ export default function ProfileView() {
 
             <button
               type="submit"
-              className="px-5 py-2 bg-slate-900 hover:bg-slate-800 active:bg-black text-white text-xs font-semibold rounded-lg shadow-xs transition"
+              className="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-slate-900 hover:bg-slate-800 active:bg-black text-white text-xs font-semibold rounded-lg shadow-xs transition"
             >
               Save changes
             </button>

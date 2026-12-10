@@ -88,7 +88,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
     <div className="max-w-3xl space-y-6">
       
       {/* Page Title */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
         <div>
           <h2 className="text-base font-bold text-slate-900">
             {isEditing ? `Edit Report (${editRisk.id})` : 'Risk Reporting Form'}
@@ -110,10 +110,10 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
         </p>
       </div>
 
-      <form onSubmit={handleInitialFormSubmit} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-6 text-xs">
+      <form onSubmit={handleInitialFormSubmit} className="bg-white p-3.5 sm:p-6 rounded-xl border border-slate-200 shadow-sm space-y-5 sm:space-y-6 text-xs">
         
         {/* Reporter info strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 bg-slate-50 rounded-lg text-slate-600 border border-slate-100">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 p-3 bg-slate-50 rounded-lg text-slate-600 border border-slate-100">
           <div>
             <span className="text-[10px] uppercase font-semibold text-slate-400 block">Reporter</span>
             <span className="font-bold text-slate-800">{currentUser?.name}</span>
@@ -256,7 +256,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div>
               <label className="block text-slate-500 text-[11px] mb-1">Likelihood (1–5): {likelihood}</label>
               <input
@@ -285,7 +285,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
         {/* Supporting Evidence */}
         <div className="space-y-2">
           <label className="block font-semibold text-slate-700">Supporting Evidence (Optional):</label>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               placeholder="Attach file name (e.g. discrepancy_sheet.pdf)"
@@ -296,7 +296,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
             <button
               type="button"
               onClick={handleAddFile}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold text-xs"
+              className="w-full sm:w-auto px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold text-xs"
             >
               Attach
             </button>
@@ -321,11 +321,11 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
         </div>
 
         {/* Submit */}
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+        <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span className="text-slate-400 text-[11px]">Submits directly to Audit & Compliance queue</span>
           <button
             type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2 rounded-lg transition inline-flex items-center space-x-1.5 shadow-sm"
+            className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 sm:py-2 rounded-lg transition inline-flex items-center space-x-1.5 shadow-sm"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{isEditing ? 'Save Changes' : 'Submit Risk Report'}</span>
@@ -336,30 +336,30 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
 
       {/* Confirmation Popup Modal */}
       {showConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90dvh] overflow-y-auto text-xs">
             
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <div className="flex items-center space-x-2">
-                <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 sticky top-0 z-10">
+              <div className="flex items-center space-x-2 min-w-0">
+                <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-4 h-4 text-emerald-700" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold text-slate-900">Confirm Risk Submission</h3>
-                  <p className="text-[11px] text-slate-500">Reference: {refId}</p>
+                  <p className="text-[11px] text-slate-500 truncate">Reference: {refId}</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowConfirmModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 space-y-4">
+            <div className="p-4 sm:p-6 space-y-4">
               <p className="text-slate-700 text-sm font-semibold">
                 Are you sure you want to submit this risk report to the Review Team?
               </p>
@@ -370,7 +370,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
                   <span className="text-[10px] text-slate-400 uppercase font-semibold block">Risk Title</span>
                   <p className="font-bold text-slate-900 mt-0.5">{title}</p>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1 border-t border-slate-200">
                   <div>
                     <span className="text-slate-500">Category:</span>
                     <p className="font-semibold text-slate-800">{selectedCategory.name}</p>
@@ -406,18 +406,18 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end space-x-2">
+            <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowConfirmModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-200 transition"
+                className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg border sm:border-0 border-slate-200 hover:bg-slate-200 transition"
               >
                 Go Back & Review
               </button>
               <button
                 type="button"
                 onClick={handleFinalConfirmedSubmit}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm flex items-center space-x-1.5"
+                className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm flex items-center space-x-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>Yes, Confirm & Submit</span>

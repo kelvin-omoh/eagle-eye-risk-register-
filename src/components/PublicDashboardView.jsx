@@ -80,46 +80,46 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
       {/* 1. Single Cohesive Executive KPI Strip (Bloomberg / Stripe Style) */}
       <div className="bg-white rounded-xl border border-slate-200/90 shadow-sm divide-y sm:divide-y-0 sm:divide-x divide-slate-100 grid grid-cols-2 sm:grid-cols-4">
         
-        <div className="p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Active Risks</span>
-          <div className="mt-1 flex items-baseline space-x-2">
-            <span className="text-2xl font-bold text-slate-900 font-mono">{publishedRisks.length}</span>
-            <span className="text-[11px] text-slate-500 font-medium">({pendingRisks.length} pending)</span>
+        <div className="p-3 sm:p-4 flex flex-col justify-between">
+          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Active Risks</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-bold text-slate-900 font-mono">{publishedRisks.length}</span>
+            <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium">({pendingRisks.length} pending)</span>
           </div>
-          <p className="text-[11px] text-emerald-700 font-medium mt-1">Live enterprise surveillance</p>
+          <p className="text-[10px] sm:text-[11px] text-emerald-700 font-medium mt-1">Live enterprise surveillance</p>
         </div>
 
-        <div className="p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-red-600 uppercase tracking-wider flex items-center space-x-1">
-            <Flame className="w-3 h-3 text-red-500" />
+        <div className="p-3 sm:p-4 flex flex-col justify-between">
+          <span className="text-[10px] sm:text-[11px] font-medium text-red-600 uppercase tracking-wider flex items-center space-x-1">
+            <Flame className="w-3 h-3 text-red-500 shrink-0" />
             <span>Critical Priority</span>
           </span>
-          <div className="mt-1 flex items-baseline space-x-2">
-            <span className="text-2xl font-bold text-red-600 font-mono">{criticalRisks.length}</span>
-            <span className="text-[11px] text-red-700/80 font-medium">({criticalPct}%)</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-bold text-red-600 font-mono">{criticalRisks.length}</span>
+            <span className="text-[10px] sm:text-[11px] text-red-700/80 font-medium">({criticalPct}%)</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Board escalation required</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Board escalation required</p>
         </div>
 
-        <div className="p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-amber-700 uppercase tracking-wider flex items-center space-x-1">
-            <AlertTriangle className="w-3 h-3 text-amber-500" />
+        <div className="p-3 sm:p-4 flex flex-col justify-between">
+          <span className="text-[10px] sm:text-[11px] font-medium text-amber-700 uppercase tracking-wider flex items-center space-x-1">
+            <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />
             <span>High Severity</span>
           </span>
-          <div className="mt-1 flex items-baseline space-x-2">
-            <span className="text-2xl font-bold text-amber-600 font-mono">{highRisks.length}</span>
-            <span className="text-[11px] text-amber-700/80 font-medium">({highPct}%)</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-bold text-amber-600 font-mono">{highRisks.length}</span>
+            <span className="text-[10px] sm:text-[11px] text-amber-700/80 font-medium">({highPct}%)</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Management attention (3 days)</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Management attention (3 days)</p>
         </div>
 
-        <div className="p-4 flex flex-col justify-between">
-          <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Medium & Low</span>
-          <div className="mt-1 flex items-baseline space-x-2">
-            <span className="text-2xl font-bold text-slate-800 font-mono">{mediumRisks.length + lowRisks.length}</span>
-            <span className="text-[11px] text-slate-500 font-medium">({mediumPct + lowPct}%)</span>
+        <div className="p-3 sm:p-4 flex flex-col justify-between">
+          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 uppercase tracking-wider">Medium & Low</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-bold text-slate-800 font-mono">{mediumRisks.length + lowRisks.length}</span>
+            <span className="text-[10px] sm:text-[11px] text-slate-500 font-medium">({mediumPct + lowPct}%)</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Under planned branch action</p>
+          <p className="text-[10px] sm:text-[11px] text-slate-400 mt-1">Under planned branch action</p>
         </div>
 
       </div>
@@ -165,7 +165,7 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
           <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
             
             {/* Left Column (5 Cols): Severity Tiers Selector */}
-            <div className="lg:col-span-5 p-5 space-y-4">
+            <div className="lg:col-span-5 p-3.5 sm:p-5 space-y-4">
               
               {/* Stacked Proportional Severity Bar */}
               <div className="space-y-1.5">
@@ -267,7 +267,7 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
             <div className="lg:col-span-7 flex flex-col justify-between">
               
               {/* Feed Header */}
-              <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/40 flex items-center justify-between text-xs">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-100 bg-slate-50/40 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-slate-800">
                   {effectiveTier} Priority Action Queue ({activeFeedRisks.length} Total)
                 </span>
@@ -300,19 +300,19 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
                       onClick={() => setPreviewRisk(risk)}
                       className="p-3 bg-white hover:bg-slate-50 rounded-lg border border-transparent hover:border-slate-200 transition cursor-pointer text-xs"
                     >
-                      <div className="flex items-center justify-between text-[11px] text-slate-400">
-                        <div className="flex items-center space-x-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           <span className="font-mono font-bold text-slate-900">{risk.id}</span>
                           <span>•</span>
-                          <span className="font-semibold text-slate-600">{risk.category}</span>
+                          <span className="font-semibold text-slate-600 truncate">{risk.category}</span>
                         </div>
-                        <span className="font-mono font-bold text-slate-900">{risk.estimatedFinancialExposure}</span>
+                        <span className="font-mono font-bold text-slate-900 shrink-0">{risk.estimatedFinancialExposure}</span>
                       </div>
 
-                      <h4 className="font-bold text-slate-900 mt-1 line-clamp-1">{risk.title}</h4>
-                      <p className="text-slate-500 text-[11px] line-clamp-1 mt-0.5">{risk.description}</p>
+                      <h4 className="font-bold text-slate-900 mt-1 line-clamp-2 sm:line-clamp-1">{risk.title}</h4>
+                      <p className="text-slate-500 text-[11px] line-clamp-2 sm:line-clamp-1 mt-0.5">{risk.description}</p>
 
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-50">
+                      <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px] text-slate-400 pt-1 border-t border-slate-50">
                         <span>Branch: <strong className="text-slate-700">{risk.reportedBy?.branch}</strong></span>
                         <span>
                           Ownership:{' '}
@@ -338,7 +338,7 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
               </div>
 
               {/* Feed Footer */}
-              <div className="px-5 py-2.5 border-t border-slate-100 bg-slate-50/60 text-[11px] text-slate-500 flex items-center justify-between">
+              <div className="px-3.5 sm:px-5 py-2.5 border-t border-slate-100 bg-slate-50/60 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-center sm:text-left">
                 <span>
                   {activeFeedRisks.length === 0
                     ? `No verified incidents under ${effectiveTier} status`
@@ -352,76 +352,78 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
           </div>
         ) : (
           /* Technical 5x5 Grid for Compliance / Auditors */
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between text-xs text-slate-500 pb-2">
+          <div className="p-3.5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pb-2">
               <span>Auditor Matrix: Likelihood (1–5) × Impact (1–5)</span>
               <span className="font-mono">Total Cells: 25</span>
             </div>
 
-            <div className="flex">
-              <div className="w-8 flex items-center justify-center">
-                <span className="transform -rotate-90 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Likelihood ↑
-                </span>
-              </div>
-
-              <div className="flex-1 space-y-1.5">
-                {[5, 4, 3, 2, 1].map((l) => (
-                  <div key={l} className="flex items-center space-x-2">
-                    <span className="w-3 text-xs text-slate-400 text-right">{l}</span>
-                    <div className="grid grid-cols-5 gap-1.5 flex-1">
-                      {[1, 2, 3, 4, 5].map((i) => {
-                        const score = l * i;
-                        const cellRisks = heatmap[l][i];
-                        const count = cellRisks.length;
-
-                        let cellStyle = 'bg-slate-50 text-slate-500 border-slate-200';
-                        if (score >= 17) {
-                          cellStyle = 'bg-red-50 text-red-700 border-red-200 font-semibold';
-                        } else if (score >= 10) {
-                          cellStyle = 'bg-amber-50 text-amber-700 border-amber-200 font-semibold';
-                        } else if (score >= 5) {
-                          cellStyle = 'bg-yellow-50 text-yellow-800 border-yellow-200';
-                        } else {
-                          cellStyle = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                        }
-
-                        return (
-                          <div
-                            key={i}
-                            title={`L: ${l}, I: ${i} (Score: ${score}) — ${count} risk(s)`}
-                            className={`h-11 rounded-lg border text-center flex flex-col items-center justify-center transition-colors ${cellStyle} ${
-                              count > 0 ? 'ring-1 ring-slate-900 font-bold' : ''
-                            }`}
-                          >
-                            <span className="text-[10px] opacity-60 leading-none">{score}</span>
-                            {count > 0 && (
-                              <span className="text-xs font-bold text-slate-900 mt-0.5">
-                                {count}
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-
-                <div className="flex items-center space-x-2 pt-2">
-                  <span className="w-3"></span>
-                  <div className="grid grid-cols-5 gap-1.5 flex-1 text-center text-[10px] text-slate-400">
-                    <span>1: Insignificant</span>
-                    <span>2: Minor</span>
-                    <span>3: Moderate</span>
-                    <span>4: Major</span>
-                    <span>5: Severe</span>
-                  </div>
+            <div className="overflow-x-auto pb-1">
+              <div className="flex min-w-[290px]">
+                <div className="w-6 sm:w-8 flex items-center justify-center shrink-0">
+                  <span className="transform -rotate-90 text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                    Likelihood ↑
+                  </span>
                 </div>
 
-                <div className="text-center pt-1">
-                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                    Impact (1–5) →
-                  </span>
+                <div className="flex-1 space-y-1.5">
+                  {[5, 4, 3, 2, 1].map((l) => (
+                    <div key={l} className="flex items-center space-x-1.5 sm:space-x-2">
+                      <span className="w-3 text-xs text-slate-400 text-right">{l}</span>
+                      <div className="grid grid-cols-5 gap-1 sm:gap-1.5 flex-1">
+                        {[1, 2, 3, 4, 5].map((i) => {
+                          const score = l * i;
+                          const cellRisks = heatmap[l][i];
+                          const count = cellRisks.length;
+
+                          let cellStyle = 'bg-slate-50 text-slate-500 border-slate-200';
+                          if (score >= 17) {
+                            cellStyle = 'bg-red-50 text-red-700 border-red-200 font-semibold';
+                          } else if (score >= 10) {
+                            cellStyle = 'bg-amber-50 text-amber-700 border-amber-200 font-semibold';
+                          } else if (score >= 5) {
+                            cellStyle = 'bg-yellow-50 text-yellow-800 border-yellow-200';
+                          } else {
+                            cellStyle = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                          }
+
+                          return (
+                            <div
+                              key={i}
+                              title={`L: ${l}, I: ${i} (Score: ${score}) — ${count} risk(s)`}
+                              className={`h-10 sm:h-11 rounded-lg border text-center flex flex-col items-center justify-center transition-colors ${cellStyle} ${
+                                count > 0 ? 'ring-1 ring-slate-900 font-bold' : ''
+                              }`}
+                            >
+                              <span className="text-[10px] opacity-60 leading-none">{score}</span>
+                              {count > 0 && (
+                                <span className="text-xs font-bold text-slate-900 mt-0.5">
+                                  {count}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="flex items-center space-x-1.5 sm:space-x-2 pt-2">
+                    <span className="w-3"></span>
+                    <div className="grid grid-cols-5 gap-1 sm:gap-1.5 flex-1 text-center text-[9px] sm:text-[10px] text-slate-400">
+                      <span><span className="sm:hidden">1</span><span className="hidden sm:inline">1: Insignificant</span></span>
+                      <span><span className="sm:hidden">2</span><span className="hidden sm:inline">2: Minor</span></span>
+                      <span><span className="sm:hidden">3</span><span className="hidden sm:inline">3: Moderate</span></span>
+                      <span><span className="sm:hidden">4</span><span className="hidden sm:inline">4: Major</span></span>
+                      <span><span className="sm:hidden">5</span><span className="hidden sm:inline">5: Severe</span></span>
+                    </div>
+                  </div>
+
+                  <div className="text-center pt-1">
+                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                      Impact (1–5) →
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -434,7 +436,7 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         
         {/* KRIs (6 Cols) */}
-        <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-slate-200/90 shadow-sm space-y-3">
+        <div className="lg:col-span-6 bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200/90 shadow-sm space-y-3">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <div>
               <h3 className="text-xs font-bold text-slate-900">Key Risk Indicators (KRIs)</h3>
@@ -467,7 +469,7 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
         </div>
 
         {/* 10 Categories Meter (6 Cols) */}
-        <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-slate-200/90 shadow-sm space-y-3">
+        <div className="lg:col-span-6 bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200/90 shadow-sm space-y-3">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
             <div>
               <h3 className="text-xs font-bold text-slate-900">Distribution by Statutory Category</h3>
@@ -476,7 +478,7 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
             <span className="text-[10px] font-mono text-slate-400">Ch. 3</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             {RISK_CATEGORIES.slice(0, 8).map((cat) => {
               const count = publishedRisks.filter((r) => r.category === cat.name).length;
               return (
@@ -496,18 +498,18 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
 
       {/* Quick Preview Modal for Feed Items */}
       {previewRisk && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg p-6 space-y-4 text-xs">
-            <div className="flex justify-between items-start border-b border-slate-100 pb-3">
-              <div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
+            <div className="flex justify-between items-start gap-2 border-b border-slate-100 pb-3 sticky top-0 bg-white">
+              <div className="min-w-0">
                 <span className="font-mono text-xs text-slate-400">{previewRisk.id}</span>
-                <h3 className="text-base font-bold text-slate-900">{previewRisk.title}</h3>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">{previewRisk.title}</h3>
               </div>
-              <button onClick={() => setPreviewRisk(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => setPreviewRisk(null)} className="text-slate-400 hover:text-slate-600 p-1 shrink-0">✕</button>
             </div>
 
             <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-100 text-center">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-lg border border-slate-100 text-left sm:text-center">
                 <div>
                   <span className="text-slate-400 text-[10px] uppercase block">Severity</span>
                   <span className="font-bold text-slate-900">{previewRisk.riskLevel}</span>

@@ -1,10 +1,35 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import { INITIAL_USERS, INITIAL_RISKS, INITIAL_FRAUD_RECORDS, INITIAL_KRIS, STAFF_TYPES, calculateRiskLevel } from '../data/mockData';
 import { INITIAL_CHANNELS, INITIAL_MESSAGES } from '../data/mockMessages';
 import { generate50Users, generate300Risks, generateExpandedFraudRecords } from '../data/simulationGenerator';
 import { db, DB_TABLES } from '../services/db';
 
 const AppContext = createContext();
+const DEFAULT_COMPANY_CODE = 'EAGLE-EYE-2026';
+const AUTH_LOCKOUT_KEY = 'eagle_eye_auth_lockout';
+const LOCKOUT_MAX_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 30_000;
+
+function readAuthLockoutState() {
+  try {
+    const raw = sessionStorage.getItem(AUTH_LOCKOUT_KEY);
+    if (!raw) return { attempts: 0, lockoutUntil: null };
+    const parsed = JSON.parse(raw);
+    const lockoutUntil = parsed?.lockoutUntil && parsed.lockoutUntil > Date.now() ? parsed.lockoutUntil : null;
+    const attempts = lockoutUntil ? parsed.attempts || LOCKOUT_MAX_ATTEMPTS : (parsed?.lockoutUntil ? 0 : parsed?.attempts || 0);
+    return { attempts, lockoutUntil };
+  } catch {
+    return { attempts: 0, lockoutUntil: null };
+  }
+}
+
+function writeAuthLockoutState(state) {
+  try {
+    sessionStorage.setItem(AUTH_LOCKOUT_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function loadFirebaseServices() {
   const [firebase, auth, firestore] = await Promise.all([
@@ -91,6 +116,14 @@ export function AppProvider({ children }) {
   const [firebaseStatus, setFirebaseStatus] = useState('connecting'); // 'connecting' | 'connected' | 'unconfigured' | 'error'
   const [firebaseError, setFirebaseError] = useState(null);
 
+  // Organization Company Code (synced from Firestore settings/security) & Auth Lockout State
+  const [companyCode, setCompanyCode] = useState(null);
+  const [companyCodeMeta, setCompanyCodeMeta] = useState({ updatedBy: null, updatedAt: null });
+  const initialLockout = useMemo(() => readAuthLockoutState(), []);
+  const [failedLoginAttempts, setFailedLoginAttempts] = useState(initialLockout.attempts);
+  const [loginLockoutUntil, setLoginLockoutUntil] = useState(initialLockout.lockoutUntil);
+  const persistSessionRef = useRef(true);
+
   const [toast, setToast] = useState(null);
 
   // Sync state mutations to LocalStorage DB tables
@@ -99,7 +132,11 @@ export function AppProvider({ children }) {
   }, [users]);
 
   useEffect(() => {
-    db.session.setCurrentUser(currentUser);
+    if (!currentUser || persistSessionRef.current) {
+      db.session.setCurrentUser(currentUser);
+    } else {
+      db.session.clear();
+    }
   }, [currentUser]);
 
   useEffect(() => {
@@ -271,6 +308,37 @@ export function AppProvider({ children }) {
           setFirebaseError(getFirebaseErrorMessage(err));
         });
         unsubscribes.push(unsubUsers);
+
+        // 6. Sync Organization Security Settings (Company Code)
+        const securityDocRef = firebase.doc(firebase.firestore, 'settings', 'security');
+        const unsubSecurity = firebase.onSnapshot(securityDocRef, (snap) => {
+          if (!snap.exists()) {
+            firebase.setDoc(
+              securityDocRef,
+              {
+                companyCode: DEFAULT_COMPANY_CODE,
+                updatedBy: 'System Initialization',
+                updatedAt: firebase.serverTimestamp(),
+              },
+              { merge: true }
+            ).catch((seedErr) => {
+              console.warn('[Firestore] security seed error:', seedErr?.message);
+            });
+            setCompanyCode(DEFAULT_COMPANY_CODE);
+            setCompanyCodeMeta({ updatedBy: 'System Initialization', updatedAt: null });
+            return;
+          }
+          const data = snap.data() || {};
+          const resolvedCode = String(data.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
+          setCompanyCode(resolvedCode);
+          setCompanyCodeMeta({
+            updatedBy: data.updatedBy || 'Security Admin',
+            updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null,
+          });
+        }, (err) => {
+          console.warn('[Firestore] settings/security listener:', err?.message);
+        });
+        unsubscribes.push(unsubSecurity);
       } catch (err) {
         console.warn('[Firestore Sync] Running in local fallback mode:', err?.message || err);
         setFirebaseStatus('unconfigured');
@@ -440,18 +508,137 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Authenticate with Email / Username / Staff ID and Password
-  const loginWithCredentials = async (identifier, password) => {
+  const recordFailedLoginAttempt = () => {
+    const activeExpired = loginLockoutUntil && Date.now() >= loginLockoutUntil;
+    const baseAttempts = activeExpired ? 0 : failedLoginAttempts;
+    const nextAttempts = baseAttempts + 1;
+    if (nextAttempts >= LOCKOUT_MAX_ATTEMPTS) {
+      const until = Date.now() + LOCKOUT_DURATION_MS;
+      setFailedLoginAttempts(nextAttempts);
+      setLoginLockoutUntil(until);
+      writeAuthLockoutState({ attempts: nextAttempts, lockoutUntil: until });
+      return until;
+    }
+    setFailedLoginAttempts(nextAttempts);
+    setLoginLockoutUntil(null);
+    writeAuthLockoutState({ attempts: nextAttempts, lockoutUntil: null });
+    return null;
+  };
+
+  const clearFailedLoginAttempts = () => {
+    setFailedLoginAttempts(0);
+    setLoginLockoutUntil(null);
+    writeAuthLockoutState({ attempts: 0, lockoutUntil: null });
+  };
+
+  // Verify the entered Company Code live against Cloud Firestore settings/security
+  const verifyCompanyCodeWithFirebase = async (inputCode) => {
+    const normalizedInput = String(inputCode || '').trim().toUpperCase();
+    if (!normalizedInput) {
+      return { valid: false, error: 'Company Code is required to access Eagle Eye.' };
+    }
+
+    try {
+      const firebase = await loadFirebaseServices();
+      const securityRef = firebase.doc(firebase.firestore, 'settings', 'security');
+      const snap = await firebase.getDoc(securityRef);
+
+      let activeCode = DEFAULT_COMPANY_CODE;
+      if (!snap.exists()) {
+        await firebase.setDoc(
+          securityRef,
+          {
+            companyCode: DEFAULT_COMPANY_CODE,
+            updatedBy: 'System Initialization',
+            updatedAt: firebase.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } else {
+        activeCode = String(snap.data()?.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
+      }
+
+      setCompanyCode(activeCode);
+      if (normalizedInput !== activeCode) {
+        return { valid: false, error: 'Invalid Company Code. Access denied.' };
+      }
+
+      return { valid: true, companyCode: activeCode };
+    } catch (err) {
+      console.warn('[Company Code Verification]:', err?.message || err);
+      return {
+        valid: false,
+        error: 'Could not verify Company Code with Firebase. Ensure Firestore rules include settings/security and try again.',
+      };
+    }
+  };
+
+  // Update the organization Company Code stored in Cloud Firestore (Heads only)
+  const updateCompanyCode = async (newCode) => {
+    if (!currentUser?.canManagePermissions) {
+      showToast('Unauthorized: Only Executive Audit or Compliance Heads can change the Company Code.', 'error');
+      return { success: false, error: 'Unauthorized.' };
+    }
+
+    const cleaned = String(newCode || '').trim().toUpperCase();
+    if (cleaned.length < 4 || !/^[A-Z0-9_-]+$/.test(cleaned)) {
+      const msg = 'Company Code must be at least 4 characters (letters, numbers, hyphens, or underscores only).';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    try {
+      const firebase = await loadFirebaseServices();
+      await firebase.setDoc(
+        firebase.doc(firebase.firestore, 'settings', 'security'),
+        {
+          companyCode: cleaned,
+          updatedBy: currentUser.name,
+          updatedAt: firebase.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setCompanyCode(cleaned);
+      setCompanyCodeMeta({
+        updatedBy: currentUser.name,
+        updatedAt: new Date().toISOString(),
+      });
+      showToast(`Company Code updated to ${cleaned} in Cloud Firestore.`, 'success');
+      return { success: true, companyCode: cleaned };
+    } catch (err) {
+      const msg = getFirebaseErrorMessage(err);
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
+  // Authenticate with Company Code, Email / Username / Staff ID, and Password
+  const loginWithCredentials = async (identifier, password, inputCompanyCode, rememberMe = true) => {
+    if (loginLockoutUntil && Date.now() < loginLockoutUntil) {
+      const remaining = Math.ceil((loginLockoutUntil - Date.now()) / 1000);
+      const msg = `Too many failed attempts. Please wait ${remaining}s before trying again.`;
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    const codeCheck = await verifyCompanyCodeWithFirebase(inputCompanyCode);
+    if (!codeCheck.valid) {
+      recordFailedLoginAttempt();
+      showToast(codeCheck.error, 'error');
+      return { success: false, error: codeCheck.error };
+    }
+
     if (!identifier || !identifier.trim()) {
       showToast('Please enter your work email, username, or staff ID.', 'error');
       return { success: false, error: 'Identifier is required.' };
     }
 
-    if (!password || password.trim().length < 3) {
-      showToast('Please enter your password (minimum 3 characters).', 'error');
-      return { success: false, error: 'Password is required.' };
+    if (!password || password.trim().length < 6) {
+      showToast('Password must be at least 6 characters long.', 'error');
+      return { success: false, error: 'Password must be at least 6 characters long.' };
     }
 
+    persistSessionRef.current = Boolean(rememberMe);
     const cleanId = identifier.trim().toLowerCase();
 
     // Match by email, staffId, username (prefix of email), or full name
@@ -468,11 +655,15 @@ export function AppProvider({ children }) {
     });
 
     if (matched && !matched.firebaseUid) {
-      if (matched.password && matched.password !== password) {
-        showToast('Incorrect password. Please try again.', 'error');
-        return { success: false, error: 'Incorrect password for this account.' };
+      const expectedPassword = matched.password || 'password123';
+      if (password !== expectedPassword) {
+        recordFailedLoginAttempt();
+        const msg = 'Invalid credentials. Please verify your email/ID, password, and Company Code.';
+        showToast(msg, 'error');
+        return { success: false, error: msg };
       }
 
+      clearFailedLoginAttempts();
       setCurrentUser(matched);
       showToast(`Welcome back, ${matched.name}! Authenticated as ${matched.role}.`, 'success');
       return { success: true, user: matched };
@@ -480,8 +671,10 @@ export function AppProvider({ children }) {
 
     const email = matched?.email || (cleanId.includes('@') ? cleanId : '');
     if (!email) {
-      showToast('No account found matching those credentials. Try one of the quick demo profiles.', 'error');
-      return { success: false, error: 'No account found matching this email or Staff ID.' };
+      recordFailedLoginAttempt();
+      const msg = 'Invalid credentials. Please verify your email/ID, password, and Company Code.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
     }
 
     let credential;
@@ -490,6 +683,7 @@ export function AppProvider({ children }) {
       firebase = await loadFirebaseServices();
       credential = await firebase.signInWithEmailAndPassword(firebase.firebaseAuth, email, password);
     } catch (error) {
+      recordFailedLoginAttempt();
       const message = getFirebaseErrorMessage(error);
       showToast(message, 'error');
       return { success: false, error: message };
@@ -545,6 +739,7 @@ export function AppProvider({ children }) {
       createdAt: profile.createdAt?.toDate?.().toISOString() || null,
     };
 
+    clearFailedLoginAttempts();
     setUsers((prev) => [
       ...prev.filter((user) => user.firebaseUid !== firebaseUser.firebaseUid),
       firebaseUser,
@@ -554,8 +749,14 @@ export function AppProvider({ children }) {
     return { success: true, user: firebaseUser };
   };
 
-  // Register a Firebase account and store its staff profile in Cloud Firestore
-  const registerUser = async ({ name, email, password, role, department, branch, area }) => {
+  // Register a Firebase account and store its staff profile in Cloud Firestore (requires Firebase Company Code)
+  const registerUser = async ({ name, email, password, role, department, branch, area, companyCode: inputCompanyCode }) => {
+    const codeCheck = await verifyCompanyCodeWithFirebase(inputCompanyCode);
+    if (!codeCheck.valid) {
+      showToast(codeCheck.error, 'error');
+      return { success: false, error: codeCheck.error };
+    }
+
     const cleanName = (name || '').trim();
     const cleanEmail = (email || '').trim().toLowerCase();
 
@@ -1046,6 +1247,11 @@ export function AppProvider({ children }) {
         toggleSimulation,
         firebaseStatus,
         firebaseError,
+        companyCode,
+        companyCodeMeta,
+        updateCompanyCode,
+        loginLockoutUntil,
+        failedLoginAttempts,
       }}
     >
       {children}

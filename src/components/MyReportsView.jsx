@@ -250,7 +250,7 @@ export default function MyReportsView({ onNavigateToReport }) {
     <div className="w-full space-y-4 max-w-7xl mx-auto pb-12">
 
       {/* 1. Header & Quick Action */}
-      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-base font-bold text-slate-900 tracking-tight">Staff Incident & Risk Log</h1>
@@ -268,10 +268,10 @@ export default function MyReportsView({ onNavigateToReport }) {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2.5 self-start md:self-auto">
+        <div className="flex items-center space-x-2.5 w-full sm:w-auto md:self-auto">
           <button
             onClick={onNavigateToReport}
-            className="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-sm transition inline-flex items-center space-x-1.5"
+            className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-sm transition inline-flex items-center space-x-1.5"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Submit Risk Report (Form 4.4)</span>
@@ -280,29 +280,29 @@ export default function MyReportsView({ onNavigateToReport }) {
       </div>
 
       {/* 2. Executive KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
         
         {/* Total Authored */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-sm">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200/90 shadow-sm">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Authored</span>
-            <FileText className="w-4 h-4 text-slate-400" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Authored</span>
+            <FileText className="w-4 h-4 text-slate-400 shrink-0" />
           </div>
-          <div className="mt-2 flex items-baseline space-x-2">
-            <span className="text-2xl font-black text-slate-900">{myRisks.length}</span>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-xl sm:text-2xl font-black text-slate-900">{myRisks.length}</span>
             <span className="text-[11px] text-slate-500">records</span>
           </div>
           <p className="text-[10px] text-slate-400 mt-1">Logged by your staff ID</p>
         </div>
 
         {/* Pending Review (Locked / View-Only) */}
-        <div className="bg-white p-4 rounded-xl border border-amber-200/80 shadow-sm bg-gradient-to-b from-amber-50/20 to-transparent">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-amber-200/80 shadow-sm bg-gradient-to-b from-amber-50/20 to-transparent">
           <div className="flex items-center justify-between text-amber-600">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Pending Review</span>
-            <Clock className="w-4 h-4 text-amber-500" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-800">Pending Review</span>
+            <Clock className="w-4 h-4 text-amber-500 shrink-0" />
           </div>
-          <div className="mt-2 flex items-baseline space-x-2">
-            <span className="text-2xl font-black text-amber-900">{pendingCount}</span>
+          <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-amber-900">{pendingCount}</span>
             <span className="text-[10px] font-semibold text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded flex items-center space-x-0.5">
               <Lock className="w-2.5 h-2.5" />
               <span>View Only</span>
@@ -312,13 +312,13 @@ export default function MyReportsView({ onNavigateToReport }) {
         </div>
 
         {/* Published & Locked */}
-        <div className="bg-white p-4 rounded-xl border border-emerald-200/80 shadow-sm bg-gradient-to-b from-emerald-50/20 to-transparent">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-emerald-200/80 shadow-sm bg-gradient-to-b from-emerald-50/20 to-transparent">
           <div className="flex items-center justify-between text-emerald-600">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Published & Locked</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-800">Published & Locked</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
           </div>
-          <div className="mt-2 flex items-baseline space-x-2">
-            <span className="text-2xl font-black text-emerald-950">{publishedCount}</span>
+          <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
+            <span className="text-xl sm:text-2xl font-black text-emerald-950">{publishedCount}</span>
             <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100/70 px-1.5 py-0.5 rounded flex items-center space-x-0.5">
               <Lock className="w-2.5 h-2.5" />
               <span>Immutable</span>
@@ -328,13 +328,13 @@ export default function MyReportsView({ onNavigateToReport }) {
         </div>
 
         {/* Financial Exposure Sum */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-sm">
+        <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200/90 shadow-sm">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Reported Exposure</span>
-            <DollarSign className="w-4 h-4 text-slate-400" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">Reported Exposure</span>
+            <DollarSign className="w-4 h-4 text-slate-400 shrink-0" />
           </div>
           <div className="mt-2">
-            <span className="text-lg font-black text-slate-900 truncate block">
+            <span className="text-base sm:text-lg font-black text-slate-900 truncate block">
               {totalExposureSum}
             </span>
           </div>
@@ -344,7 +344,7 @@ export default function MyReportsView({ onNavigateToReport }) {
       </div>
 
       {/* 3. Whistleblower Anonymity & Protection Banner (Section 4.5) */}
-      <div className="bg-slate-900 text-white p-4 rounded-xl shadow-sm border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-slate-900 text-white p-3.5 sm:p-4 rounded-xl shadow-sm border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start space-x-3">
           <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg shrink-0 mt-0.5 border border-emerald-500/30">
             <ShieldCheck className="w-5 h-5" />
@@ -399,10 +399,10 @@ export default function MyReportsView({ onNavigateToReport }) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           
           {/* Status Tabs */}
-          <div className="flex items-center space-x-1 bg-slate-100/80 p-1 rounded-lg self-start md:self-auto">
+          <div className="flex items-center space-x-1 bg-slate-100/80 p-1 rounded-lg w-full sm:w-auto overflow-x-auto">
             <button
               onClick={() => setActiveTab('all')}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-md transition ${
+              className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-md transition ${
                 activeTab === 'all'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -413,7 +413,7 @@ export default function MyReportsView({ onNavigateToReport }) {
 
             <button
               onClick={() => setActiveTab('pending')}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-md transition flex items-center space-x-1.5 ${
+              className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-md transition flex items-center space-x-1.5 ${
                 activeTab === 'pending'
                   ? 'bg-white text-amber-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -425,7 +425,7 @@ export default function MyReportsView({ onNavigateToReport }) {
 
             <button
               onClick={() => setActiveTab('published')}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-md transition flex items-center space-x-1.5 ${
+              className={`shrink-0 whitespace-nowrap text-xs font-semibold px-3 py-1.5 rounded-md transition flex items-center space-x-1.5 ${
                 activeTab === 'published'
                   ? 'bg-white text-emerald-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -436,8 +436,8 @@ export default function MyReportsView({ onNavigateToReport }) {
             </button>
           </div>
 
-          {/* View Mode Toggle */}
-          <div className="flex items-center space-x-1 self-end md:self-auto">
+          {/* View Mode Toggle (Desktop/Tablet) */}
+          <div className="hidden md:flex items-center space-x-1 self-end md:self-auto">
             <button
               onClick={() => setViewMode('table')}
               className={`p-1.5 rounded-lg border text-xs font-medium transition ${
@@ -560,10 +560,9 @@ export default function MyReportsView({ onNavigateToReport }) {
                 </div>
               )}
 
-              {viewMode === 'table' ? (
-                /* High-Density Senior UI Table Grid */
-                <div className="bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
-                  <p className="sm:hidden px-4 pt-3 text-[10px] text-slate-400">Swipe horizontally to view all columns.</p>
+              {viewMode === 'table' && (
+                /* High-Density Senior UI Table Grid (Desktop/Tablet only) */
+                <div className="hidden md:block bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
@@ -726,11 +725,10 @@ export default function MyReportsView({ onNavigateToReport }) {
                     <span className="text-slate-400">Eagle Eye ERRMS • Section 4.4 Reporting Framework</span>
                   </div>
                 </div>
+              )}
 
-              ) : (
-
-                /* Detailed Cards Feed */
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {/* Detailed Cards Feed (Always visible on mobile, and on desktop when cards mode active) */}
+              <div className={`${viewMode === 'cards' ? 'grid' : 'grid md:hidden'} grid-cols-1 md:grid-cols-2 gap-3.5`}>
                   {group.items.map((risk) => {
                     const isPublished = risk.status === 'published';
                     const level = risk.riskLevel || 'Medium';
@@ -828,8 +826,7 @@ export default function MyReportsView({ onNavigateToReport }) {
                       </div>
                     );
                   })}
-                </div>
-              )}
+              </div>
 
             </div>
           ))}
@@ -838,28 +835,28 @@ export default function MyReportsView({ onNavigateToReport }) {
 
       {/* 7. High-Fidelity Inspector Modal */}
       {viewingDetailRisk && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90dvh] overflow-hidden flex flex-col">
             
             {/* Modal Header */}
-            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
-              <div className="flex items-center space-x-2">
+            <div className="px-4 sm:px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span className="font-mono text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/60">
                   {viewingDetailRisk.id}
                 </span>
                 <span className="text-slate-400 text-xs">•</span>
-                <span className="text-xs text-slate-300 font-medium">{viewingDetailRisk.category}</span>
+                <span className="text-xs text-slate-300 font-medium truncate">{viewingDetailRisk.category}</span>
               </div>
               <button
                 onClick={() => setViewingDetailRisk(null)}
-                className="text-slate-400 hover:text-white p-1 rounded transition"
+                className="text-slate-400 hover:text-white p-1 rounded transition shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs">
               
               {/* Title & Status Strip */}
               <div>
@@ -886,7 +883,7 @@ export default function MyReportsView({ onNavigateToReport }) {
               </div>
 
               {/* 5x5 Matrix Evaluation Grid */}
-              <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200/80 grid grid-cols-3 gap-3 text-center">
+              <div className="bg-slate-50 p-3 sm:p-3.5 rounded-lg border border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-center">
                 <div>
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Likelihood (1-5)</span>
                   <span className="text-sm font-black text-slate-800 mt-0.5 block">
@@ -1001,22 +998,22 @@ export default function MyReportsView({ onNavigateToReport }) {
             </div>
 
             {/* Modal Footer Actions */}
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+            <div className="px-4 sm:px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
               <div>
                 {viewingDetailRisk.status === 'published' ? (
                   <span className="text-[11px] text-slate-500 flex items-center space-x-1">
-                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Locked: Published audit record (Read-only)</span>
                   </span>
                 ) : (
                   <span className="text-[11px] text-slate-600 flex items-center space-x-1">
-                    <Lock className="w-3.5 h-3.5 text-amber-600" />
+                    <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span>Locked upon submission: Only Audit & Compliance can edit/calibrate.</span>
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2">
                 {currentUser?.canReviewAndPublish && (
                   <button
                     onClick={() => {
@@ -1024,7 +1021,7 @@ export default function MyReportsView({ onNavigateToReport }) {
                       setViewingDetailRisk(null);
                       setEditingRisk(target);
                     }}
-                    className="bg-slate-900 hover:bg-black text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg transition inline-flex items-center space-x-1.5"
+                    className="w-full sm:w-auto justify-center bg-slate-900 hover:bg-black text-white text-xs font-semibold px-3.5 py-2 sm:py-1.5 rounded-lg transition inline-flex items-center space-x-1.5"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Edit Report (Review Team)</span>
@@ -1033,7 +1030,7 @@ export default function MyReportsView({ onNavigateToReport }) {
 
                 <button
                   onClick={() => setViewingDetailRisk(null)}
-                  className="px-3.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition"
+                  className="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition"
                 >
                   Close
                 </button>

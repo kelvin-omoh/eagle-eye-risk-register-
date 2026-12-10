@@ -45,14 +45,14 @@ export default function AuthModal({ isOpen, onClose }) {
     });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden text-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
+      <div className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden text-xs">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <div className="flex items-center space-x-2">
-              <h3 className="text-base font-bold text-slate-900">Switch User Account</h3>
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900">Switch User Account</h3>
               <span className="text-[10px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
                 {users.length} Total Users Available
               </span>
@@ -62,30 +62,30 @@ export default function AuthModal({ isOpen, onClose }) {
             </p>
           </div>
           {currentUser && (
-            <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
+            <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 shrink-0">
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
         {/* Search & Filter Toolbar */}
-        <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-100 space-y-2">
+        <div className="px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-100 space-y-2">
           <div className="flex items-center space-x-2">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Find staff by name, email, role, staff ID or branch..."
                 value={searchUser}
                 onChange={(e) => setSearchUser(e.target.value)}
-                className="w-full text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                className="w-full text-xs pl-8 pr-3 py-2 sm:py-1.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setSortOrder((prev) => (prev === 'az' ? 'za' : 'az'))}
-              className="shrink-0 px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-500 text-slate-700 font-semibold flex items-center space-x-1 transition"
+              className="shrink-0 px-2.5 py-2 sm:py-1.5 border border-slate-200 rounded-lg bg-white hover:border-emerald-500 text-slate-700 font-semibold flex items-center space-x-1 transition"
               title="Toggle A–Z / Z–A sorting"
             >
               <ArrowUpDown className="w-3.5 h-3.5 text-emerald-600" />
@@ -118,7 +118,7 @@ export default function AuthModal({ isOpen, onClose }) {
         </div>
 
         {/* User List */}
-        <div className="p-6 overflow-y-auto space-y-2 flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-2 flex-1">
           {filteredUsers.length === 0 ? (
             <div className="p-8 text-center text-slate-400">
               No staff members match your search criteria.
@@ -173,18 +173,18 @@ export default function AuthModal({ isOpen, onClose }) {
         </div>
 
         {/* Footer with Simulation Quick Switch */}
-        <div className="px-6 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <button
             onClick={() => toggleSimulation()}
-            className="flex items-center space-x-1.5 text-xs font-semibold text-emerald-800 hover:text-emerald-950"
+            className="flex items-center space-x-1.5 text-xs font-semibold text-emerald-800 hover:text-emerald-950 text-left"
           >
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
             <span>{isSimulationActive ? 'Disable Simulation (Return to 10 users)' : 'Enable Simulation (Load 52 users & 500 risks)'}</span>
           </button>
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+            className="w-full sm:w-auto px-4 py-2 sm:py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 border sm:border-0 border-slate-200 rounded-lg bg-white sm:bg-transparent"
           >
             Close
           </button>
