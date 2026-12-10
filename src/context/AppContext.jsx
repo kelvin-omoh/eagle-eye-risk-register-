@@ -10,6 +10,42 @@ const LEGACY_SEEDED_CODE = 'EAGLE-EYE-2026';
 const AUTH_LOCKOUT_KEY = 'eagle_eye_auth_lockout';
 const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 30_000;
+const HISTORICAL_SEED_CUTOFF_MS = new Date('2026-12-01T00:00:00Z').getTime();
+
+export function getUserIdentifierSet(user) {
+  if (!user) return [];
+  return [...new Set([user.id, user.firebaseUid, user.uid].filter(Boolean).map(String))];
+}
+
+export function getUserNotificationCutoffMs(user) {
+  if (!user) return HISTORICAL_SEED_CUTOFF_MS;
+  const createdMs = user.createdAt ? new Date(user.createdAt).getTime() : NaN;
+  if (!Number.isNaN(createdMs) && createdMs > HISTORICAL_SEED_CUTOFF_MS) {
+    return createdMs;
+  }
+  return HISTORICAL_SEED_CUTOFF_MS;
+}
+
+export function isMessageUnreadForUser(msg, user) {
+  if (!user || !msg) return false;
+  const myIds = getUserIdentifierSet(user);
+  if (myIds.length === 0) return false;
+
+  // Never treat a user's own sent message as unread for them
+  if (myIds.includes(String(msg.senderId))) return false;
+
+  const isDirectToMe = !msg.channelId && Boolean(msg.recipientId) && myIds.includes(String(msg.recipientId));
+  const isChannelMsg = Boolean(msg.channelId);
+  if (!isDirectToMe && !isChannelMsg) return false;
+
+  // Ignore messages before this user joined (and static historical seed messages)
+  const cutoffMs = getUserNotificationCutoffMs(user);
+  const msgMs = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+  if (!msgMs || msgMs < cutoffMs) return false;
+
+  const readBy = Array.isArray(msg.readBy) ? msg.readBy.map(String) : [];
+  return !readBy.some((id) => myIds.includes(id));
+}
 
 function readAuthLockoutState() {
   try {
@@ -78,19 +114,20 @@ async function syncDocToFirestore(collectionName, docId, data, onError) {
 function getFirebaseErrorMessage(error) {
   const messages = {
     'auth/email-already-in-use': 'An account with this email address already exists.',
-    'auth/invalid-credential': 'The email or password is incorrect.',
+    'auth/invalid-credential': 'Incorrect email or password. Please check your details and try again.',
     'auth/invalid-email': 'Please enter a valid email address.',
-    'auth/operation-not-allowed': 'Email and password sign-in is disabled in Firebase Authentication.',
+    'auth/operation-not-allowed': 'Sign-in is currently unavailable. Please contact your administrator.',
     'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
-    'auth/user-disabled': 'This account has been disabled. Contact your administrator.',
-    'auth/user-not-found': 'No Firebase account was found with this email address.',
+    'auth/user-disabled': 'This account has been disabled. Please contact your administrator.',
+    'auth/user-not-found': 'No account was found with this email address.',
     'auth/weak-password': 'Password must be at least 6 characters long.',
-    'auth/wrong-password': 'The email or password is incorrect.',
-    'permission-denied': 'Firebase rejected the profile request. Check the Cloud Firestore security rules.',
-    'unavailable': 'Firebase is temporarily unavailable. Check your connection and try again.',
+    'auth/wrong-password': 'Incorrect email or password. Please check your details and try again.',
+    'auth/network-request-failed': 'Network connection interrupted. Please check your internet connection and try again.',
+    'permission-denied': 'You do not have access to complete this action. Please contact your administrator.',
+    'unavailable': 'Service is temporarily unavailable. Please check your connection and try again.',
   };
 
-  return messages[error?.code] || error?.message || 'Firebase request failed. Please try again.';
+  return messages[error?.code] || 'Unable to complete your request right now. Please try again.';
 }
 
 export function AppProvider({ children }) {
@@ -189,7 +226,8 @@ export function AppProvider({ children }) {
                 canReviewAndPublish: Boolean(profile.canReviewAndPublish),
                 canManagePermissions: Boolean(profile.canManagePermissions),
                 delegatedBy: profile.delegatedBy || null,
-                dismissedNotifs: profile.dismissedNotifs || [],
+                dismissedNotifs: Array.isArray(profile.dismissedNotifs) ? profile.dismissedNotifs : [],
+                notifications: Array.isArray(profile.notifications) ? profile.notifications : [],
               };
               setCurrentUser(restored);
             }
@@ -348,7 +386,7 @@ export function AppProvider({ children }) {
       } catch (err) {
         console.warn('[Firestore Sync] Running in local fallback mode:', err?.message || err);
         setFirebaseStatus('unconfigured');
-        setFirebaseError(err?.message || 'Firebase configuration missing.');
+        setFirebaseError('Live synchronization is temporarily unavailable.');
       }
     }
 
@@ -362,17 +400,65 @@ export function AppProvider({ children }) {
     };
   }, []);
 
-  // Computed unread messages count for current logged-in user
+  // Computed unread messages count strictly scoped to the current logged-in user
   const unreadMessagesCount = useMemo(() => {
     if (!currentUser) return 0;
-    return messages.filter((m) => {
-      if (m.senderId === currentUser.id) return false;
-      const isRecipient = m.recipientId === currentUser.id;
-      const isChannel = Boolean(m.channelId);
-      if (!isRecipient && !isChannel) return false;
-      return !m.readBy?.includes(currentUser.id);
-    }).length;
+    return messages.filter((m) => isMessageUnreadForUser(m, currentUser)).length;
   }, [messages, currentUser]);
+
+  // Helper to deliver targeted notifications strictly to specific recipient users
+  const pushNotificationsToUsers = (recipientPredicate, buildNotification) => {
+    const nowIso = new Date().toISOString();
+    setUsers((prevUsers) =>
+      prevUsers.map((u) => {
+        if (!recipientPredicate(u)) return u;
+        const payload = typeof buildNotification === 'function' ? buildNotification(u) : buildNotification;
+        if (!payload) return u;
+
+        const newItem = {
+          id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: nowIso,
+          read: false,
+          ...payload,
+        };
+        const existing = Array.isArray(u.notifications) ? u.notifications : [];
+        const nextNotifs = [newItem, ...existing].slice(0, 35);
+        const updatedUser = { ...u, notifications: nextNotifs };
+
+        syncDocToFirestore('users', u.firebaseUid || u.id, {
+          notifications: nextNotifs,
+        });
+
+        setCurrentUser((curr) => {
+          if (!curr) return curr;
+          const currIds = getUserIdentifierSet(curr);
+          const uIds = getUserIdentifierSet(u);
+          if (currIds.some((id) => uIds.includes(id))) {
+            return { ...curr, notifications: nextNotifs };
+          }
+          return curr;
+        });
+
+        return updatedUser;
+      })
+    );
+  };
+
+  // Mark a single personal notification as read for the current user only
+  const markUserNotificationRead = (notifId) => {
+    if (!currentUser || !notifId) return;
+    const existing = Array.isArray(currentUser.notifications) ? currentUser.notifications : [];
+    const nextNotifs = existing.map((n) => (n.id === notifId ? { ...n, read: true } : n));
+    const myIds = getUserIdentifierSet(currentUser);
+    const nextUser = { ...currentUser, notifications: nextNotifs };
+    setCurrentUser(nextUser);
+    setUsers((prev) =>
+      prev.map((u) => (getUserIdentifierSet(u).some((id) => myIds.includes(id)) ? { ...u, notifications: nextNotifs } : u))
+    );
+    syncDocToFirestore('users', currentUser.firebaseUid || currentUser.id, {
+      notifications: nextNotifs,
+    });
+  };
 
   // Send a new message (Channel or Direct 1-on-1 Message)
   const sendMessage = ({ channelId = null, recipientId = null, content, riskRefId = null, riskSnippet = null }) => {
@@ -391,7 +477,7 @@ export function AppProvider({ children }) {
       timestamp: new Date().toISOString(),
       riskRefId: riskRefId || null,
       riskSnippet: riskSnippet || null,
-      readBy: [currentUser.id],
+      readBy: getUserIdentifierSet(currentUser),
     };
 
     setMessages((prev) => [...prev, newMsg]);
@@ -444,21 +530,23 @@ export function AppProvider({ children }) {
     return newChannel;
   };
 
-  // Mark all messages in a conversation as read by the current user
+  // Mark all messages in a conversation as read strictly for the current user
   const markConversationAsRead = (conversationKey) => {
     if (!currentUser) return;
+    const myIds = getUserIdentifierSet(currentUser);
     setMessages((prev) => {
       let changed = false;
       const next = prev.map((m) => {
-        const isMatch = m.channelId === conversationKey ||
-          (m.recipientId === currentUser.id && m.senderId === conversationKey) ||
-          (m.senderId === currentUser.id && m.recipientId === conversationKey);
+        const isMatch =
+          m.channelId === conversationKey ||
+          (myIds.includes(String(m.recipientId)) && m.senderId === conversationKey) ||
+          (myIds.includes(String(m.senderId)) && m.recipientId === conversationKey);
 
         if (isMatch) {
-          const readBy = m.readBy || [];
-          if (!readBy.includes(currentUser.id)) {
+          const readBy = Array.isArray(m.readBy) ? m.readBy : [];
+          if (!myIds.every((id) => readBy.includes(id))) {
             changed = true;
-            const nextReadBy = [...readBy, currentUser.id];
+            const nextReadBy = [...new Set([...readBy, ...myIds])];
             syncDocToFirestore('messages', m.id, { readBy: nextReadBy });
             return { ...m, readBy: nextReadBy };
           }
@@ -509,8 +597,9 @@ export function AppProvider({ children }) {
   const loginUser = (userId) => {
     const target = users.find((u) => u.id === userId);
     if (target) {
+      setToast(null);
       setCurrentUser(target);
-      showToast(`Logged in as ${target.name} (${target.role})`, 'info');
+      showToast(`Signed in as ${target.name} (${target.role})`, 'info');
     }
   };
 
@@ -580,7 +669,7 @@ export function AppProvider({ children }) {
       console.warn('[Company Code Verification]:', err?.message || err);
       return {
         valid: false,
-        error: 'Could not verify Company Code with Firebase. Ensure Firestore rules include settings/security and try again.',
+        error: 'Unable to verify the Company Login Code right now. Please check your connection or contact your administrator.',
       };
     }
   };
@@ -615,7 +704,7 @@ export function AppProvider({ children }) {
         updatedBy: currentUser.name,
         updatedAt: new Date().toISOString(),
       });
-      showToast(`Company Code updated to ${cleaned} in Cloud Firestore.`, 'success');
+      showToast(`Company Login Code updated to ${cleaned}.`, 'success');
       return { success: true, companyCode: cleaned };
     } catch (err) {
       const msg = getFirebaseErrorMessage(err);
@@ -715,8 +804,8 @@ export function AppProvider({ children }) {
       return { success: false, error: message };
     }
 
-    if (!profileSnapshot.exists()) {
-      const message = 'Your Firebase account has no staff profile. Contact your administrator.';
+    if (! profileSnapshot.exists()) {
+      const message = 'No staff profile was found for this account. Please contact your administrator.';
       try {
         await firebase.signOut(firebase.firebaseAuth);
       } catch (error) {
@@ -742,7 +831,8 @@ export function AppProvider({ children }) {
       canReviewAndPublish: Boolean(profile.canReviewAndPublish),
       canManagePermissions: Boolean(profile.canManagePermissions),
       delegatedBy: profile.delegatedBy || null,
-      dismissedNotifs: profile.dismissedNotifs || [],
+      dismissedNotifs: Array.isArray(profile.dismissedNotifs) ? profile.dismissedNotifs : [],
+      notifications: Array.isArray(profile.notifications) ? profile.notifications : [],
       avatar: profile.avatar || (profile.name || 'EE').slice(0, 2).toUpperCase(),
       profileImage: profile.profileImage || null,
       phone: profile.phone || '',
@@ -821,6 +911,7 @@ export function AppProvider({ children }) {
       canManagePermissions: false,
       delegatedBy: null,
       dismissedNotifs: [],
+      notifications: [],
       avatar,
       profileImage: null,
       createdAt: new Date().toISOString(),
@@ -842,6 +933,7 @@ export function AppProvider({ children }) {
         canManagePermissions: false,
         delegatedBy: null,
         dismissedNotifs: [],
+        notifications: [],
         avatar: newUser.avatar,
         profileImage: null,
         createdAt: firebase.serverTimestamp(),
@@ -852,10 +944,10 @@ export function AppProvider({ children }) {
       try {
         await firebase.deleteUser(credential.user);
       } catch (rollbackError) {
-        console.error('Failed to remove Firebase auth account after profile creation failed:', rollbackError);
+        console.error('Failed to remove auth account after profile creation failed:', rollbackError);
         return {
           success: false,
-          error: `${profileErrorMessage} The authentication account was created but could not be rolled back; remove it from Firebase Authentication before retrying.`,
+          error: 'We could not finish creating your staff profile. Please contact your administrator for assistance.',
         };
       }
       return { success: false, error: profileErrorMessage };
@@ -881,7 +973,7 @@ export function AppProvider({ children }) {
 
     setCurrentUser(null);
     db.session.clear();
-    showToast('Signed out of ERRMS session. Please log in to continue.', 'info');
+    showToast('You have signed out. Please sign in to continue.', 'info');
   };
 
   // Update logged-in user's personal profile details and uploaded photo
@@ -932,11 +1024,8 @@ export function AppProvider({ children }) {
         )
         .then(() => showToast('Profile details and photo saved.', 'success'))
         .catch((error) => {
-          console.error('Failed to sync staff profile to Cloud Firestore:', error);
-          showToast(
-            `Profile saved locally, but Firebase sync failed: ${getFirebaseErrorMessage(error)}`,
-            'error'
-          );
+          console.error('Failed to sync staff profile:', error);
+          showToast('Your profile changes were saved, but could not be synced right now. Please try again.', 'error');
         });
     } else {
       showToast('Profile details and photo saved.', 'success');
@@ -1002,6 +1091,18 @@ export function AppProvider({ children }) {
       });
     }
 
+    pushNotificationsToUsers(
+      (u) => u.id === targetUserId,
+      {
+        type: 'delegation',
+        title: grantPermission ? 'Review & Publishing Authority Granted' : 'Review & Publishing Authority Updated',
+        body: grantPermission
+          ? `Authorized by ${currentUser.name} to review, edit, and publish risk submissions.`
+          : 'Your delegated review and publishing access has been revoked.',
+        targetTab: grantPermission ? 'review-queue' : 'dashboard',
+      }
+    );
+
     showToast(
       grantPermission
         ? `Review & Publishing authority granted to ${targetUser.name}.`
@@ -1064,10 +1165,24 @@ export function AppProvider({ children }) {
       ],
     };
 
+    const submitterIds = getUserIdentifierSet(currentUser);
     setRisks([newRisk, ...risks]);
-    syncDocToFirestore('risks', newRisk.id, newRisk, (err) => {
-      showToast(`Risk saved locally, but Firebase sync failed: ${getFirebaseErrorMessage(err)}`, 'error');
+    syncDocToFirestore('risks', newRisk.id, newRisk, () => {
+      showToast('Your risk report was saved, but live sync was interrupted. Please check your connection.', 'error');
     });
+
+    // Notify ONLY authorized Reviewers / Auditors / Compliance (excluding the submitter)
+    pushNotificationsToUsers(
+      (u) => Boolean(u.canReviewAndPublish) && !getUserIdentifierSet(u).some((id) => submitterIds.includes(id)),
+      {
+        type: 'review_required',
+        title: 'New Risk Pending Review',
+        body: `${newRefId}: ${newRisk.title}`,
+        targetTab: 'review-queue',
+        riskId: newRefId,
+      }
+    );
+
     showToast(`Risk report ${newRefId} submitted successfully! Pending audit & compliance review.`, 'success');
     return newRisk;
   };
@@ -1165,6 +1280,53 @@ export function AppProvider({ children }) {
     });
 
     setRisks(updatedRisks);
+
+    // Deliver personalized notifications per user role/relationship to this published risk
+    const publisherIds = getUserIdentifierSet(currentUser);
+    const reporterId = target.reportedBy?.id ? String(target.reportedBy.id) : null;
+    const reporterStaffId = target.reportedBy?.staffId ? String(target.reportedBy.staffId) : null;
+    const assignedOwnerName = String(reviewUpdates.assignedOwner || target.assignedOwner || '').toLowerCase();
+
+    pushNotificationsToUsers(
+      (u) => !getUserIdentifierSet(u).some((id) => publisherIds.includes(id)),
+      (u) => {
+        const uIds = getUserIdentifierSet(u);
+        const isReporter =
+          (reporterId && uIds.includes(reporterId)) ||
+          (reporterStaffId && u.staffId && String(u.staffId) === reporterStaffId);
+        const isAssignedOwner =
+          Boolean(u.name) && Boolean(assignedOwnerName) && assignedOwnerName.includes(u.name.toLowerCase());
+
+        if (isReporter) {
+          return {
+            type: 'my_report_published',
+            title: 'Your Risk Report Was Published',
+            body: `${riskId}: "${target.title}" is now published anonymously on the Central Register.`,
+            targetTab: 'my-reports',
+            riskId,
+          };
+        }
+
+        if (isAssignedOwner) {
+          return {
+            type: 'owner_assigned',
+            title: 'Mitigation Ownership Assigned',
+            body: `${riskId}: You were assigned operational mitigation action for "${target.title}".`,
+            targetTab: 'mitigation',
+            riskId,
+          };
+        }
+
+        return {
+          type: 'risk_published',
+          title: 'New Published Risk',
+          body: `${riskId}: ${target.title} • Severity: ${calculated.level}`,
+          targetTab: 'register',
+          riskId,
+        };
+      }
+    );
+
     showToast(
       `Risk ${riskId} is now officially PUBLISHED! It is now visible on the organization-wide dashboard anonymously, and staff editing is locked.`,
       'success'
@@ -1199,18 +1361,53 @@ export function AppProvider({ children }) {
     });
 
     setRisks(updatedRisks);
+    const targetRisk = risks.find((r) => r.id === riskId);
+    if (targetRisk?.assignedOwner && currentUser) {
+      const actorIds = getUserIdentifierSet(currentUser);
+      const ownerStr = String(targetRisk.assignedOwner).toLowerCase();
+      pushNotificationsToUsers(
+        (u) =>
+          !getUserIdentifierSet(u).some((id) => actorIds.includes(id)) &&
+          Boolean(u.name) &&
+          ownerStr.includes(u.name.toLowerCase()),
+        {
+          type: 'mitigation_update',
+          title: 'Mitigation Plan Updated',
+          body: `${riskId}: Status updated to "${mitigationData.status || 'Updated'}".`,
+          targetTab: 'mitigation',
+          riskId,
+        }
+      );
+    }
     showToast(`Mitigation plan updated for ${riskId}.`, 'success');
   };
 
-  // Persist dismissed notification risk IDs on the user profile & Firestore
-  const dismissNotifications = (riskIds = []) => {
-    if (!currentUser || !riskIds.length) return;
-    const merged = [...new Set([...(currentUser.dismissedNotifs || []), ...riskIds])];
-    const nextUser = { ...currentUser, dismissedNotifs: merged };
+  // Persist dismissed notification IDs & mark all personal notifications read for the current user ONLY
+  const dismissNotifications = (riskIds = [], markPersonalAllRead = false) => {
+    if (!currentUser) return;
+    const myIds = getUserIdentifierSet(currentUser);
+    const mergedDismissed = [...new Set([...(currentUser.dismissedNotifs || []), ...riskIds])];
+    const existingPersonal = Array.isArray(currentUser.notifications) ? currentUser.notifications : [];
+    const nextPersonal = markPersonalAllRead
+      ? existingPersonal.map((n) => ({ ...n, read: true }))
+      : existingPersonal;
+
+    const nextUser = {
+      ...currentUser,
+      dismissedNotifs: mergedDismissed,
+      notifications: nextPersonal,
+    };
     setCurrentUser(nextUser);
-    setUsers((prev) => prev.map((u) => (u.id === currentUser.id ? nextUser : u)));
+    setUsers((prev) =>
+      prev.map((u) =>
+        getUserIdentifierSet(u).some((id) => myIds.includes(id))
+          ? { ...u, dismissedNotifs: mergedDismissed, notifications: nextPersonal }
+          : u
+      )
+    );
     syncDocToFirestore('users', currentUser.firebaseUid || currentUser.id, {
-      dismissedNotifs: merged,
+      dismissedNotifs: mergedDismissed,
+      notifications: nextPersonal,
     });
   };
 
@@ -1252,6 +1449,7 @@ export function AppProvider({ children }) {
         sendMessage,
         markConversationAsRead,
         dismissNotifications,
+        markUserNotificationRead,
         toast,
         showToast,
         resetAllData,

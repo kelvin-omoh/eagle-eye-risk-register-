@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import { useApp, isMessageUnreadForUser, getUserIdentifierSet } from '../context/AppContext';
 import { 
   MessageSquare, 
   Send, 
@@ -173,26 +173,28 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     );
   }, [channels, searchQuery]);
 
-  // Active DM conversations
+  // Active DM conversations strictly involving currentUser
   const dmConversations = useMemo(() => {
     if (!currentUser) return [];
+    const myIds = getUserIdentifierSet(currentUser);
     const map = new Map();
 
     messages.forEach((m) => {
       if (m.channelId) return;
       let otherUserId = null;
-      if (m.senderId === currentUser.id) otherUserId = m.recipientId;
-      else if (m.recipientId === currentUser.id) otherUserId = m.senderId;
+      if (myIds.includes(String(m.senderId))) otherUserId = m.recipientId;
+      else if (myIds.includes(String(m.recipientId))) otherUserId = m.senderId;
 
-      if (!otherUserId || otherUserId === currentUser.id) return;
-      const otherUser = users.find((u) => u.id === otherUserId);
+      if (!otherUserId || myIds.includes(String(otherUserId))) return;
+      const otherUser = users.find((u) => getUserIdentifierSet(u).includes(String(otherUserId)));
       if (!otherUser) return;
 
-      const existing = map.get(otherUserId);
-      const isUnread = m.recipientId === currentUser.id && !m.readBy?.includes(currentUser.id);
+      const mapKey = otherUser.id;
+      const existing = map.get(mapKey);
+      const isUnread = isMessageUnreadForUser(m, currentUser);
 
       if (!existing) {
-        map.set(otherUserId, { user: otherUser, lastMessage: m, unreadCount: isUnread ? 1 : 0 });
+        map.set(mapKey, { user: otherUser, lastMessage: m, unreadCount: isUnread ? 1 : 0 });
       } else {
         if (new Date(m.timestamp) > new Date(existing.lastMessage.timestamp)) {
           existing.lastMessage = m;
@@ -218,13 +220,13 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     return list;
   }, [messages, currentUser, users, searchQuery]);
 
-  // Channel unread counts
+  // Channel unread counts strictly scoped to currentUser
   const channelUnreadCounts = useMemo(() => {
     const counts = {};
     if (!currentUser) return counts;
     channels.forEach((ch) => {
       counts[ch.id] = messages.filter(
-        (m) => m.channelId === ch.id && m.senderId !== currentUser.id && !m.readBy?.includes(currentUser.id)
+        (m) => m.channelId === ch.id && isMessageUnreadForUser(m, currentUser)
       ).length;
     });
     return counts;

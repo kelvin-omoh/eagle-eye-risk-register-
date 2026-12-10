@@ -90,7 +90,7 @@ export default function DelegationModal({ isOpen, onClose }) {
     try {
       const res = await updateCompanyCode(newCompanyCode);
       if (res?.success) {
-        setCodeMessage({ type: 'success', text: `Active Company Code updated to ${res.companyCode} in Firebase.` });
+        setCodeMessage({ type: 'success', text: `Active Company Login Code updated to ${res.companyCode}.` });
         setNewCompanyCode('');
       } else {
         setCodeMessage({ type: 'error', text: res?.error || 'Failed to update Company Code.' });
@@ -111,7 +111,7 @@ export default function DelegationModal({ isOpen, onClose }) {
             </h3>
             <p className="text-slate-500 text-[11px] mt-0.5">
               {activeTab === 'security'
-                ? 'Manage the Firebase-verified Company Code required for staff sign-in and registration'
+                ? 'Manage the organization Company Login Code required for staff sign-in and registration'
                 : isAuditorHead
                 ? 'Delegate risk review and publishing rights to an Auditor'
                 : isComplianceHead
@@ -237,20 +237,20 @@ export default function DelegationModal({ isOpen, onClose }) {
         ) : (
           /* Company Access Code Management Tab */
           <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
-            {/* Live Firestore Company Code Box */}
+            {/* Active Company Code Box */}
             <div className="p-4 rounded-xl bg-slate-900 text-white space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                  Active Firebase Company Code
+                  Active Company Login Code
                 </span>
                 <span className="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded">
-                  settings/security
+                  Access Control
                 </span>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-800/80 border border-slate-700/80 rounded-lg px-3 py-2.5">
                 <span className="font-mono text-sm font-bold tracking-widest text-white break-all">
-                  {companyCode ? (showCurrentCode ? companyCode : '••••••••••••') : 'Syncing from Firebase...'}
+                  {companyCode ? (showCurrentCode ? companyCode : '••••••••••••') : 'Loading active code...'}
                 </span>
                 <div className="flex items-center space-x-2 shrink-0">
                   <button
@@ -288,7 +288,7 @@ export default function DelegationModal({ isOpen, onClose }) {
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-[11px] flex items-start space-x-2">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                Updating the Company Code immediately updates Cloud Firestore and applies to{' '}
+                Updating the Company Login Code immediately applies to{' '}
                 <strong>all future staff sign-ins and new user registrations</strong>. Share the updated code securely with authorized personnel.
               </span>
             </div>
@@ -332,7 +332,7 @@ export default function DelegationModal({ isOpen, onClose }) {
                 disabled={isUpdatingCode || newCompanyCode.trim().length < 4}
                 className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition disabled:opacity-50"
               >
-                {isUpdatingCode ? 'Updating Firebase...' : 'Update Code in Firebase'}
+                {isUpdatingCode ? 'Saving...' : 'Update Company Code'}
               </button>
             </form>
           </div>

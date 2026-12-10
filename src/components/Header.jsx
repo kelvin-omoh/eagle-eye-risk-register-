@@ -1,5 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useApp } from '../context/AppContext';
+import {
+  useApp,
+  isMessageUnreadForUser,
+  getUserNotificationCutoffMs,
+  getUserIdentifierSet,
+} from '../context/AppContext';
 import { 
   KeyRound, 
   ArrowRightLeft, 
@@ -25,6 +30,7 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
     messages = [],
     markConversationAsRead,
     dismissNotifications,
+    markUserNotificationRead,
     toast, 
     logout, 
     unreadMessagesCount = 0 
@@ -37,42 +43,11 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
   const notifRef = useRef(null);
   const userMenuRef = useRef(null);
 
-  const dismissedStorageKey = currentUser ? `eagle_eye_dismissed_notifs_${currentUser.id}` : null;
-  const [dismissedRiskIds, setDismissedRiskIds] = useState(() => {
-    if (!dismissedStorageKey) return [];
-    try {
-      const saved = localStorage.getItem(dismissedStorageKey);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Reload dismissed IDs when user switches or cloud profile updates
+  // Close notification menu whenever active user switches so no stale open menu carries over
   useEffect(() => {
-    if (!dismissedStorageKey) {
-      setDismissedRiskIds([]);
-      return;
-    }
-    try {
-      const saved = localStorage.getItem(dismissedStorageKey);
-      const localIds = saved ? JSON.parse(saved) : [];
-      const cloudIds = currentUser?.dismissedNotifs || [];
-      setDismissedRiskIds([...new Set([...localIds, ...cloudIds])]);
-    } catch {
-      setDismissedRiskIds(currentUser?.dismissedNotifs || []);
-    }
-  }, [dismissedStorageKey, currentUser?.dismissedNotifs]);
-
-  // Persist dismissed IDs
-  useEffect(() => {
-    if (!dismissedStorageKey) return;
-    try {
-      localStorage.setItem(dismissedStorageKey, JSON.stringify(dismissedRiskIds));
-    } catch {
-      // ignore storage errors
-    }
-  }, [dismissedRiskIds, dismissedStorageKey]);
+    setNotifOpen(false);
+    setUserDropdownOpen(false);
+  }, [currentUser?.id]);
 
   // Close dropdowns when clicking outside or pressing Escape
   useEffect(() => {
@@ -101,43 +76,74 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
   }, []);
 
   const safeTab = currentTab || 'dashboard';
-  const pendingCount = (risks || []).filter((r) => r.status === 'pending_review' || r.status === 'under_review').length;
+  const myIds = useMemo(() => getUserIdentifierSet(currentUser), [currentUser]);
+  const dismissedIds = useMemo(
+    () => (Array.isArray(currentUser?.dismissedNotifs) ? currentUser.dismissedNotifs : []),
+    [currentUser?.dismissedNotifs]
+  );
 
-  // Unread messages sent by colleagues
+  // 1. Personal notifications strictly stored on this user's own account
+  const personalNotifications = useMemo(() => {
+    if (!currentUser || !Array.isArray(currentUser.notifications)) return [];
+    return currentUser.notifications.filter((n) => !n.read).slice(0, 8);
+  }, [currentUser]);
+
+  // 2. Unread messages strictly addressed to this user (DMs to them or channel posts after they joined)
   const unreadMessageItems = useMemo(() => {
     if (!currentUser) return [];
     return messages
-      .filter((m) => {
-        if (m.senderId === currentUser.id) return false;
-        const isRecipient = m.recipientId === currentUser.id;
-        const isChannel = Boolean(m.channelId);
-        if (!isRecipient && !isChannel) return false;
-        return !m.readBy?.includes(currentUser.id);
-      })
+      .filter((m) => isMessageUnreadForUser(m, currentUser))
       .slice(-5)
       .reverse();
   }, [messages, currentUser]);
 
-  // Recently published risks for Central Register notifications
+  // 3. Pending review items strictly for authorized Reviewers (excluding their own submissions & already-notified items)
+  const unseenPendingRisks = useMemo(() => {
+    if (!currentUser?.canReviewAndPublish) return [];
+    const notifiedRiskIds = new Set(personalNotifications.map((n) => n.riskId).filter(Boolean));
+    return (risks || []).filter((r) => {
+      if (r.status !== 'pending_review' && r.status !== 'under_review') return false;
+      if (r.reportedBy?.id && myIds.includes(String(r.reportedBy.id))) return false;
+      if (dismissedIds.includes(`pending_${r.id}`)) return false;
+      if (notifiedRiskIds.has(r.id)) return false;
+      return true;
+    });
+  }, [risks, currentUser, personalNotifications, myIds, dismissedIds]);
+
+  // 4. Newly published risks that occurred AFTER this user joined (never old pre-seeded global records)
   const recentPublishedRisks = useMemo(() => {
+    if (!currentUser) return [];
+    const cutoffMs = getUserNotificationCutoffMs(currentUser);
+    const notifiedRiskIds = new Set(personalNotifications.map((n) => n.riskId).filter(Boolean));
     return (risks || [])
-      .filter((r) => r.status === 'published' && !dismissedRiskIds.includes(r.id))
+      .filter((r) => {
+        if (r.status !== 'published') return false;
+        if (dismissedIds.includes(r.id)) return false;
+        if (notifiedRiskIds.has(r.id)) return false;
+        const pubMs = r.publishedAt ? new Date(r.publishedAt).getTime() : 0;
+        if (!pubMs || pubMs < cutoffMs) return false;
+        if (currentUser.name && String(r.publishedBy || '').includes(currentUser.name)) return false;
+        return true;
+      })
       .slice(0, 4);
-  }, [risks, dismissedRiskIds]);
+  }, [risks, currentUser, personalNotifications, dismissedIds]);
 
   const totalNotifCount =
+    personalNotifications.length +
     unreadMessageItems.length +
     recentPublishedRisks.length +
-    (currentUser?.canReviewAndPublish && pendingCount > 0 ? 1 : 0);
+    (unseenPendingRisks.length > 0 ? 1 : 0);
 
   const handleMarkAllRead = () => {
     unreadMessageItems.forEach((m) => {
       markConversationAsRead(m.channelId || m.senderId);
     });
-    const newlyDismissed = recentPublishedRisks.map((r) => r.id);
-    setDismissedRiskIds((prev) => [...new Set([...prev, ...newlyDismissed])]);
-    if (dismissNotifications && newlyDismissed.length) {
-      dismissNotifications(newlyDismissed);
+    const newlyDismissed = [
+      ...recentPublishedRisks.map((r) => r.id),
+      ...unseenPendingRisks.map((r) => `pending_${r.id}`),
+    ];
+    if (dismissNotifications) {
+      dismissNotifications(newlyDismissed, true);
     }
   };
 
@@ -147,7 +153,7 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
       title: 'Executive Dashboard',
     },
     register: {
-      section: 'Database',
+      section: 'Records',
       title: 'Central Risk Register',
     },
     report: {
@@ -300,10 +306,41 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
                   {/* Notification Feed */}
                   <div className="flex-1 overflow-y-auto sm:max-h-96 divide-y divide-slate-100">
                   
-                  {/* 1. Review Queue Alert (if authorized) */}
-                  {currentUser?.canReviewAndPublish && pendingCount > 0 && (
+                  {/* 0. Personal User-Targeted Notifications */}
+                  {personalNotifications.map((notif) => (
+                    <button
+                      key={notif.id}
+                      onClick={() => {
+                        if (markUserNotificationRead) markUserNotificationRead(notif.id);
+                        setNotifOpen(false);
+                        if (setCurrentTab && notif.targetTab) setCurrentTab(notif.targetTab);
+                      }}
+                      className="w-full text-left p-3.5 hover:bg-emerald-50/40 transition flex items-start space-x-3"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0 mt-0.5">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 truncate">{notif.title}</span>
+                          {notif.timestamp && (
+                            <span className="text-[9px] text-slate-400 shrink-0">
+                              {new Date(notif.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-600 line-clamp-2 mt-0.5">{notif.body}</p>
+                      </div>
+                    </button>
+                  ))}
+
+                  {/* 1. Review Queue Alert (strictly for authorized reviewers) */}
+                  {currentUser?.canReviewAndPublish && unseenPendingRisks.length > 0 && (
                     <button
                       onClick={() => {
+                        if (dismissNotifications) {
+                          dismissNotifications(unseenPendingRisks.map((r) => `pending_${r.id}`));
+                        }
                         setNotifOpen(false);
                         setCurrentTab && setCurrentTab('review-queue');
                       }}
@@ -316,7 +353,7 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-slate-900">Pending Audit Review</span>
                           <span className="text-[10px] font-mono font-bold text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded">
-                            {pendingCount} Pending
+                            {unseenPendingRisks.length} Pending
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-600 mt-0.5">
@@ -365,7 +402,6 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
                     <button
                       key={risk.id}
                       onClick={() => {
-                        setDismissedRiskIds((prev) => [...prev, risk.id]);
                         if (dismissNotifications) dismissNotifications([risk.id]);
                         setNotifOpen(false);
                         setCurrentTab && setCurrentTab('register');

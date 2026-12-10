@@ -28,8 +28,6 @@ export default function LoginScreen() {
     registerUser,
     isSimulationActive,
     toggleSimulation,
-    firebaseStatus,
-    firebaseError,
     loginLockoutUntil,
   } = useApp();
 
@@ -385,16 +383,6 @@ export default function LoginScreen() {
                   </button>
                 </div>
 
-                {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Firestore Sync Notice:</strong>{' '}
-                      {firebaseError || 'Publish the updated firestore.rules in Firebase Console so Company Code verification can sync.'}
-                    </span>
-                  </div>
-                )}
-
                 {isLockedOut && (
                   <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
                     <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
@@ -418,7 +406,7 @@ export default function LoginScreen() {
                       Company Login Code <span className="text-rose-500">*</span>
                     </label>
                     <span className="text-[10px] text-emerald-700 font-medium">
-                      Firebase Verified
+                      Security Pass
                     </span>
                   </div>
                   <div className="relative">
@@ -444,7 +432,7 @@ export default function LoginScreen() {
                     </button>
                   </div>
                   <p className="text-[10px] text-slate-400">
-                    Verified live against Cloud Firestore before granting access.
+                    Enter your organization Company Login Code to complete access.
                   </p>
                 </div>
 
@@ -505,16 +493,6 @@ export default function LoginScreen() {
                 onSubmit={handleLoginStepOne}
                 className="bg-white p-4 sm:p-7 rounded-2xl border border-slate-200/90 shadow-sm space-y-3.5 sm:space-y-4 text-xs"
               >
-                {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Firestore Sync Notice:</strong>{' '}
-                      {firebaseError || 'Publish the updated firestore.rules in Firebase Console so Company Code verification can sync.'}
-                    </span>
-                  </div>
-                )}
-
                 {isLockedOut && (
                   <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
                     <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
@@ -618,7 +596,7 @@ export default function LoginScreen() {
               <div className="bg-white/90 border border-slate-200/80 rounded-xl px-3.5 py-2.5 flex items-center space-x-2.5 text-[11px] text-slate-600">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>
-                  Firebase Auth + Company Login Code Pass • Required for all staff roles
+                  Protected Sign-In + Company Login Code Pass • Required for all staff roles
                 </span>
               </div>
             </>
@@ -640,18 +618,6 @@ export default function LoginScreen() {
                 onSubmit={handleRegisterStepOne}
                 className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-3.5 text-xs"
               >
-                {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-[11px] flex items-start space-x-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>Firebase Configuration Required:</strong>{' '}
-                      {firebaseStatus === 'unconfigured'
-                        ? 'Add your VITE_FIREBASE_* keys to .env.local so registrations verify and save to Firebase.'
-                        : firebaseError}
-                    </span>
-                  </div>
-                )}
-
                 {errorMsg && (
                   <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-[11px] flex items-start space-x-2">
                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />

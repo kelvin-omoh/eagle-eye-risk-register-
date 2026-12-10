@@ -69,7 +69,7 @@ class ErrorBoundary extends Component {
 }
 
 function DashboardLayout() {
-  const { currentUser, resetAllData, isSimulationActive, toggleSimulation, unreadMessagesCount = 0, firebaseStatus, firebaseError } = useApp();
+  const { currentUser, resetAllData, isSimulationActive, toggleSimulation, unreadMessagesCount = 0 } = useApp();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
@@ -119,21 +119,6 @@ function DashboardLayout() {
           onOpenDelegation={() => setIsDelegationOpen(true)}
           onToggleMobileNav={() => setIsMobileNavOpen((open) => !open)}
         />
-
-        {/* Firebase Connection / Configuration Warning Banner */}
-        {(firebaseStatus === 'unconfigured' || firebaseStatus === 'error') && (
-          <div className="bg-amber-50 border-b border-amber-200 px-3 sm:px-6 py-2 flex items-center justify-between gap-3 text-[11px] text-amber-900">
-            <div className="flex items-center space-x-2">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span>
-                <strong>Firebase Not Syncing:</strong>{' '}
-                {firebaseStatus === 'unconfigured'
-                  ? 'Add your VITE_FIREBASE_* keys to .env.local to connect Cloud Firestore. Currently using local browser cache.'
-                  : firebaseError || 'Cloud Firestore access error. Check your Firestore security rules.'}
-              </span>
-            </div>
-          </div>
-        )}
 
         {/* Enterprise Simulation Active Banner (Compact) */}
         {isSimulationActive && (
