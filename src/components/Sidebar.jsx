@@ -35,6 +35,28 @@ export default function Sidebar({
 
   const isReviewer = Boolean(currentUser?.canReviewAndPublish);
   const isHead = Boolean(currentUser?.canManagePermissions);
+  const hasAssignedMitigation = Boolean(
+    currentUser?.name &&
+      risks.some(
+        (r) =>
+          r.status === 'published' &&
+          r.assignedOwner &&
+          r.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase())
+      )
+  );
+  const canAccessMitigationTracker = Boolean(
+    isReviewer ||
+      hasAssignedMitigation ||
+      [
+        STAFF_TYPES.AUDITOR_HEAD,
+        STAFF_TYPES.COMPLIANCE_HEAD,
+        STAFF_TYPES.BRANCH_MANAGER,
+        STAFF_TYPES.AREA_MANAGER,
+        STAFF_TYPES.REGIONAL_MANAGER,
+        STAFF_TYPES.ENFORCEMENT_TEAM,
+        STAFF_TYPES.HR_TEAM,
+      ].includes(currentUser?.role)
+  );
   const canAccessFraudRegister = Boolean(
     isReviewer ||
       [
@@ -206,36 +228,40 @@ export default function Sidebar({
         )}
 
         {/* Governance & Operations */}
-        <div className="space-y-0.5">
-          <div className="px-3 pb-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
-            Operations
-          </div>
-
-          <button
-            onClick={() => setCurrentTab('mitigation')}
-            className={navItemClass(currentTab === 'mitigation')}
-          >
-            <div className="flex items-center space-x-2.5">
-              <CheckSquare className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-              <span>Mitigation Tracker</span>
+        {(canAccessMitigationTracker || canAccessFraudRegister) && (
+          <div className="space-y-0.5">
+            <div className="px-3 pb-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+              Operations
             </div>
-          </button>
 
-          {canAccessFraudRegister && (
-            <button
-              onClick={() => setCurrentTab('fraud')}
-              className={navItemClass(currentTab === 'fraud')}
-            >
-              <div className="flex items-center space-x-2.5">
-                <AlertOctagon className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                <span>Fraud Register</span>
-              </div>
-              <span className="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">
-                {fraudRecords.length}
-              </span>
-            </button>
-          )}
-        </div>
+            {canAccessMitigationTracker && (
+              <button
+                onClick={() => setCurrentTab('mitigation')}
+                className={navItemClass(currentTab === 'mitigation')}
+              >
+                <div className="flex items-center space-x-2.5">
+                  <CheckSquare className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                  <span>Mitigation Tracker</span>
+                </div>
+              </button>
+            )}
+
+            {canAccessFraudRegister && (
+              <button
+                onClick={() => setCurrentTab('fraud')}
+                className={navItemClass(currentTab === 'fraud')}
+              >
+                <div className="flex items-center space-x-2.5">
+                  <AlertOctagon className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                  <span>Fraud Register</span>
+                </div>
+                <span className="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">
+                  {fraudRecords.length}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
       </div>
 
