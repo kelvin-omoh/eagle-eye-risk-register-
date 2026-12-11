@@ -16,6 +16,15 @@ body {
   overflow-x: hidden;
 }
 
+/* Prevent mobile browser auto-zoom when focusing inputs (< 16px triggers iOS Safari zoom) */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* Custom modern scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

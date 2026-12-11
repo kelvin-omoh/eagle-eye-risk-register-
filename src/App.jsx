@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Component } from 'react';
+import React, { useState, useEffect, useRef, Component } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
@@ -75,9 +75,14 @@ function DashboardLayout() {
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [messengerPreloadRisk, setMessengerPreloadRisk] = useState(null);
+  const mainScrollRef = useRef(null);
 
   useEffect(() => {
     setIsMobileNavOpen(false);
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+    window.scrollTo(0, 0);
   }, [currentTab]);
 
   const navigateToReport = () => setCurrentTab('report');
@@ -109,7 +114,7 @@ function DashboardLayout() {
       )}
 
       {/* Main Content Dashboard Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 h-dvh overflow-y-auto">
+      <div ref={mainScrollRef} className="flex-1 flex flex-col min-w-0 min-h-0 h-dvh overflow-y-auto">
         
         {/* Top Header Bar */}
         <Header
