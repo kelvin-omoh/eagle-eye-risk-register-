@@ -35,7 +35,7 @@ export default function DelegationModal({ isOpen, onClose }) {
   const [codeMessage, setCodeMessage] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  if (!isOpen) return null;
+  if (!isOpen || !currentUser?.canManagePermissions) return null;
 
   const isAuditorHead = currentUser?.role === STAFF_TYPES.AUDITOR_HEAD;
   const isComplianceHead = currentUser?.role === STAFF_TYPES.COMPLIANCE_HEAD;

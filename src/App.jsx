@@ -14,6 +14,7 @@ import ProfileView from './components/ProfileView';
 import AuthModal from './components/AuthModal';
 import DelegationModal from './components/DelegationModal';
 import LoginScreen from './components/LoginScreen';
+import { canAccessWorkspaceTab } from './utils/accessControl';
 import { 
   Shield, 
   RotateCcw, 
@@ -69,21 +70,27 @@ class ErrorBoundary extends Component {
 }
 
 function DashboardLayout() {
-  const { currentUser, resetAllData, isSimulationActive, toggleSimulation, unreadMessagesCount = 0 } = useApp();
+  const { currentUser, risks, resetAllData, isSimulationActive, toggleSimulation, unreadMessagesCount = 0 } = useApp();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [messengerPreloadRisk, setMessengerPreloadRisk] = useState(null);
   const mainScrollRef = useRef(null);
+  const safeCurrentTab = canAccessWorkspaceTab(currentTab, currentUser, risks)
+    ? currentTab
+    : 'dashboard';
 
   useEffect(() => {
+    if (safeCurrentTab !== currentTab) {
+      setCurrentTab(safeCurrentTab);
+    }
     setIsMobileNavOpen(false);
     if (mainScrollRef.current) {
       mainScrollRef.current.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     }
     window.scrollTo(0, 0);
-  }, [currentTab]);
+  }, [currentTab, safeCurrentTab]);
 
   const navigateToReport = () => setCurrentTab('report');
   const navigateToRegister = () => setCurrentTab('register');
@@ -97,7 +104,7 @@ function DashboardLayout() {
       
       {/* Sleek Dark Obsidian / Green Sidebar */}
       <Sidebar
-        currentTab={currentTab}
+        currentTab={safeCurrentTab}
         setCurrentTab={setCurrentTab}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenDelegation={() => setIsDelegationOpen(true)}
@@ -118,7 +125,7 @@ function DashboardLayout() {
         
         {/* Top Header Bar */}
         <Header
-          currentTab={currentTab}
+          currentTab={safeCurrentTab}
           setCurrentTab={setCurrentTab}
           onOpenAuth={() => setIsAuthOpen(true)}
           onOpenDelegation={() => setIsDelegationOpen(true)}
@@ -145,46 +152,46 @@ function DashboardLayout() {
 
         {/* Tab Specific Content */}
         <div className="flex-1 min-w-0 p-2.5 sm:p-5 md:p-6 pb-20 md:pb-6 space-y-4 sm:space-y-5">
-          {currentTab === 'dashboard' && (
+          {safeCurrentTab === 'dashboard' && (
             <PublicDashboardView
               onNavigateToReport={navigateToReport}
               onNavigateToRegister={navigateToRegister}
             />
           )}
 
-          {currentTab === 'register' && (
+          {safeCurrentTab === 'register' && (
             <CentralRegisterView onDiscussRisk={navigateToMessagesWithRisk} />
           )}
 
-          {currentTab === 'report' && (
+          {safeCurrentTab === 'report' && (
             <RiskReportForm
               onComplete={() => setCurrentTab('my-reports')}
             />
           )}
 
-          {currentTab === 'my-reports' && (
+          {safeCurrentTab === 'my-reports' && (
             <MyReportsView
               onNavigateToReport={navigateToReport}
             />
           )}
 
-          {currentTab === 'review-queue' && (
+          {safeCurrentTab === 'review-queue' && (
             <ReviewQueueView />
           )}
 
-          {currentTab === 'mitigation' && (
+          {safeCurrentTab === 'mitigation' && (
             <MitigationTrackerView />
           )}
 
-          {currentTab === 'fraud' && (
+          {safeCurrentTab === 'fraud' && (
             <FraudRegisterView />
           )}
 
-          {currentTab === 'messages' && (
+          {safeCurrentTab === 'messages' && (
             <MessengerView defaultRiskRef={messengerPreloadRisk} />
           )}
 
-          {currentTab === 'profile' && (
+          {safeCurrentTab === 'profile' && (
             <ProfileView />
           )}
         </div>
@@ -200,13 +207,15 @@ function DashboardLayout() {
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
             <span>Whistleblower Identity Anonymity Enforced</span>
             <span>•</span>
-            <button
-              onClick={resetAllData}
-              className="text-gray-400 hover:text-emerald-700 transition flex items-center space-x-1"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset Data</span>
-            </button>
+            {currentUser?.canManagePermissions && (
+              <button
+                onClick={resetAllData}
+                className="text-gray-400 hover:text-emerald-700 transition flex items-center space-x-1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset Data</span>
+              </button>
+            )}
           </div>
         </footer>
 
@@ -219,7 +228,7 @@ function DashboardLayout() {
       />
 
       <DelegationModal
-        isOpen={isDelegationOpen}
+        isOpen={isDelegationOpen && Boolean(currentUser?.canManagePermissions)}
         onClose={() => setIsDelegationOpen(false)}
       />
 

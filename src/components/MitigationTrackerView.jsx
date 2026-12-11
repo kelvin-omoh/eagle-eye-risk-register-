@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { CheckSquare, Edit3, ShieldCheck } from 'lucide-react';
+import { CheckSquare, Edit3, Lock, ShieldCheck } from 'lucide-react';
+import { canAccessMitigationTracker } from '../utils/accessControl';
 
 export default function MitigationTrackerView() {
   const { currentUser, risks, updateMitigationPlan } = useApp();
@@ -9,12 +10,27 @@ export default function MitigationTrackerView() {
   const [responsiblePerson, setResponsiblePerson] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [status, setStatus] = useState('In Progress');
+  const isAuthorized = canAccessMitigationTracker(currentUser, risks);
 
   const isReviewTeam = Boolean(
     currentUser?.canReviewAndPublish ||
       currentUser?.role === 'Auditor Head' ||
       currentUser?.role === 'Compliance Head'
   );
+
+  if (!isAuthorized) {
+    return (
+      <div className="py-16 text-center text-slate-500 text-xs max-w-md mx-auto">
+        <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center mx-auto mb-3">
+          <Lock className="w-6 h-6" />
+        </div>
+        <h3 className="text-sm font-bold text-slate-900">Restricted Mitigation Area</h3>
+        <p className="mt-1 text-slate-500">
+          Only authorized reviewers and operational staff assigned mitigation actions can access this tracker.
+        </p>
+      </div>
+    );
+  }
 
   // Review Team sees all published risks with an assigned owner;
   // Operational Owners see only risks assigned to them.

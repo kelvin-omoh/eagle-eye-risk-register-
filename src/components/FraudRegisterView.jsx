@@ -1,25 +1,14 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Search, Lock } from 'lucide-react';
-import { STAFF_TYPES } from '../data/mockData';
-
-const AUTHORIZED_FRAUD_ROLES = [
-  STAFF_TYPES.AUDITOR_HEAD,
-  STAFF_TYPES.AUDITOR,
-  STAFF_TYPES.COMPLIANCE_HEAD,
-  STAFF_TYPES.COMPLIANCE_OFFICER,
-  STAFF_TYPES.ENFORCEMENT_TEAM,
-  STAFF_TYPES.HR_TEAM,
-];
+import { canAccessFraudRegister } from '../utils/accessControl';
 
 export default function FraudRegisterView() {
   const { currentUser, fraudRecords } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecord, setSelectedRecord] = useState(null);
 
-  const isAuthorized = Boolean(
-    currentUser?.canReviewAndPublish || AUTHORIZED_FRAUD_ROLES.includes(currentUser?.role)
-  );
+  const isAuthorized = canAccessFraudRegister(currentUser);
 
   if (!isAuthorized) {
     return (

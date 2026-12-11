@@ -45,7 +45,6 @@ export default function LoginScreen() {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
-  const [regRole, setRegRole] = useState(STAFF_TYPES.GENERAL_STAFF);
   const [regDepartment, setRegDepartment] = useState('Branch Operations');
   const [regBranch, setRegBranch] = useState(BRANCHES[0]?.branch || 'Head Office, Victoria Island');
 
@@ -163,7 +162,6 @@ export default function LoginScreen() {
           name: regName,
           email: regEmail,
           password: regPassword,
-          role: regRole,
           department: regDepartment,
           branch: regBranch,
           area: selectedBranchObj?.area || 'Commercial Hub',
@@ -180,10 +178,6 @@ export default function LoginScreen() {
       setIsLoading(false);
     }
   };
-
-  const registerableRoles = Object.values(STAFF_TYPES).filter(
-    (r) => r !== STAFF_TYPES.AUDITOR_HEAD && r !== STAFF_TYPES.COMPLIANCE_HEAD
-  );
 
   return (
     <div className="min-h-dvh flex bg-white text-slate-900 select-none overflow-x-hidden">
@@ -658,20 +652,11 @@ export default function LoginScreen() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="block text-slate-700 font-semibold text-[11px]">Designation / Role</label>
-                    <div className="relative">
-                      <Briefcase className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <select
-                        value={regRole}
-                        onChange={(e) => setRegRole(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-2 py-2.5 sm:py-2 text-[13px] sm:text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
-                      >
-                        {registerableRoles.map((role) => (
-                          <option key={role} value={role}>
-                            {role}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 sm:py-2 text-[13px] sm:text-xs text-slate-700">
+                      <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{STAFF_TYPES.GENERAL_STAFF}</span>
                     </div>
+                    <p className="text-[10px] text-slate-500">An administrator assigns additional access after registration.</p>
                   </div>
 
                   <div className="space-y-1">

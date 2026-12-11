@@ -2,41 +2,166 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Users & Staff Directory
-    // Allows staff directory listing and profile management across authenticated and demo oversight sessions
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function hasStaffProfile() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function staffProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isStaff() {
+      return hasStaffProfile();
+    }
+
+    function isReviewer() {
+      return isStaff() &&
+        (staffProfile().get('canReviewAndPublish', false) == true ||
+          staffProfile().get('canManagePermissions', false) == true);
+    }
+
+    function isAccessAdministrator() {
+      return isStaff() && staffProfile().get('canManagePermissions', false) == true;
+    }
+
+    function canAccessFraudRegister() {
+      return isStaff() &&
+        (staffProfile().get('canAccessFraudRegister', false) == true ||
+          staffProfile().get('canManagePermissions', false) == true);
+    }
+
+    function isOwnRisk(data) {
+      return data.get('reportedBy', {}).get('id', '') == request.auth.uid;
+    }
+
+    function isAssignedMitigationOwner(data) {
+      return data.get('assignedOwnerId', '') == request.auth.uid;
+    }
+
+    function validNewStaffProfile() {
+      return request.resource.data.keys().hasOnly([
+          'id',
+          'uid',
+          'firebaseUid',
+          'name',
+          'email',
+          'role',
+          'staffId',
+          'department',
+          'branch',
+          'area',
+          'canReviewAndPublish',
+          'canManagePermissions',
+          'canAccessFraudRegister',
+          'delegatedBy',
+          'dismissedNotifs',
+          'notifications',
+          'avatar',
+          'profileImage',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        request.resource.data.id == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.firebaseUid == request.auth.uid &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.role == 'Staff / Operations Officer' &&
+        request.resource.data.canReviewAndPublish == false &&
+        request.resource.data.canManagePermissions == false &&
+        request.resource.data.canAccessFraudRegister == false;
+    }
+
+    function validSelfProfileUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'department',
+          'branch',
+          'area',
+          'phone',
+          'extension',
+          'bio',
+          'avatar',
+          'profileImage',
+          'notifications',
+          'dismissedNotifs',
+          'updatedAt'
+        ]) &&
+        request.resource.data.get('role', '') == resource.data.get('role', '') &&
+        request.resource.data.get('canReviewAndPublish', false) ==
+          resource.data.get('canReviewAndPublish', false) &&
+        request.resource.data.get('canManagePermissions', false) ==
+          resource.data.get('canManagePermissions', false) &&
+        request.resource.data.get('canAccessFraudRegister', false) ==
+          resource.data.get('canAccessFraudRegister', false);
+    }
+
     match /users/{userId} {
-      allow read: if true;
-      allow create, update: if true;
+      allow get: if signedIn() && (request.auth.uid == userId || isStaff());
+      allow list: if isStaff();
+      allow create: if signedIn() &&
+        request.auth.uid == userId &&
+        validNewStaffProfile();
+      allow update: if isAccessAdministrator() ||
+        (signedIn() && request.auth.uid == userId && validSelfProfileUpdate());
       allow delete: if false;
     }
 
-    // Risks & Audit Lifecycle (submissions, edits, review/publishing, mitigation plans)
     match /risks/{riskId} {
-      allow read, create, update: if true;
+      allow get, list: if isStaff() &&
+        (isReviewer() ||
+          resource.data.get('status', '') == 'published' ||
+          isOwnRisk(resource.data));
+      allow create: if isStaff() &&
+        request.resource.data.get('reportedBy', {}).get('id', '') == request.auth.uid &&
+        request.resource.data.get('status', '') == 'pending_review';
+      allow update: if isReviewer() ||
+        (isStaff() &&
+          resource.data.get('status', '') == 'published' &&
+          isAssignedMitigationOwner(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'mitigationPlan',
+            'auditLogs',
+            'updatedAt'
+          ]));
       allow delete: if false;
     }
 
-    // Staff Messenger Direct & Channel Messages
-    match /messages/{messageId} {
-      allow read, create, update: if true;
-      allow delete: if false;
-    }
-
-    // Enterprise Channels
-    match /channels/{channelId} {
-      allow read, create, update: if true;
-      allow delete: if false;
-    }
-
-    // Fraud & Incident Register
     match /fraud/{recordId} {
-      allow read, create, update: if true;
+      allow read: if canAccessFraudRegister();
+      allow create, update: if isAccessAdministrator();
       allow delete: if false;
     }
 
-    // Organization Security & Access Configuration (Company Code)
+    match /messages/{messageId} {
+      allow read: if isStaff();
+      allow create: if isStaff() &&
+        request.resource.data.get('senderId', '') == request.auth.uid;
+      allow update: if isStaff() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'readBy',
+          'updatedAt'
+        ]) &&
+        request.auth.uid in request.resource.data.get('readBy', []);
+      allow delete: if false;
+    }
+
+    match /channels/{channelId} {
+      allow read: if isStaff();
+      allow create: if isReviewer() &&
+        request.resource.data.get('createdById', '') == request.auth.uid;
+      allow update: if isReviewer();
+      allow delete: if false;
+    }
+
     match /settings/{docId} {
-      allow read, create, update: if true;
+      allow get: if docId == 'security';
+      allow list: if false;
+      allow create, update: if docId == 'security' && isAccessAdministrator();
       allow delete: if false;
     }
   }

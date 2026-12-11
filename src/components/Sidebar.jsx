@@ -17,7 +17,7 @@ import {
   MessageSquare,
   User
 } from 'lucide-react';
-import { STAFF_TYPES } from '../data/mockData';
+import { canAccessFraudRegister, canAccessMitigationTracker } from '../utils/accessControl';
 
 export default function Sidebar({
   currentTab = 'dashboard',
@@ -35,39 +35,8 @@ export default function Sidebar({
 
   const isReviewer = Boolean(currentUser?.canReviewAndPublish);
   const isHead = Boolean(currentUser?.canManagePermissions);
-  const hasAssignedMitigation = Boolean(
-    currentUser?.name &&
-      risks.some(
-        (r) =>
-          r.status === 'published' &&
-          r.assignedOwner &&
-          r.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase())
-      )
-  );
-  const canAccessMitigationTracker = Boolean(
-    isReviewer ||
-      hasAssignedMitigation ||
-      [
-        STAFF_TYPES.AUDITOR_HEAD,
-        STAFF_TYPES.COMPLIANCE_HEAD,
-        STAFF_TYPES.BRANCH_MANAGER,
-        STAFF_TYPES.AREA_MANAGER,
-        STAFF_TYPES.REGIONAL_MANAGER,
-        STAFF_TYPES.ENFORCEMENT_TEAM,
-        STAFF_TYPES.HR_TEAM,
-      ].includes(currentUser?.role)
-  );
-  const canAccessFraudRegister = Boolean(
-    isReviewer ||
-      [
-        STAFF_TYPES.AUDITOR_HEAD,
-        STAFF_TYPES.AUDITOR,
-        STAFF_TYPES.COMPLIANCE_HEAD,
-        STAFF_TYPES.COMPLIANCE_OFFICER,
-        STAFF_TYPES.ENFORCEMENT_TEAM,
-        STAFF_TYPES.HR_TEAM,
-      ].includes(currentUser?.role)
-  );
+  const hasMitigationAccess = canAccessMitigationTracker(currentUser, risks);
+  const hasFraudAccess = canAccessFraudRegister(currentUser);
 
   const navItemClass = (isActive) =>
     `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all ${
@@ -228,13 +197,13 @@ export default function Sidebar({
         )}
 
         {/* Governance & Operations */}
-        {(canAccessMitigationTracker || canAccessFraudRegister) && (
+        {(hasMitigationAccess || hasFraudAccess) && (
           <div className="space-y-0.5">
             <div className="px-3 pb-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
               Operations
             </div>
 
-            {canAccessMitigationTracker && (
+            {hasMitigationAccess && (
               <button
                 onClick={() => setCurrentTab('mitigation')}
                 className={navItemClass(currentTab === 'mitigation')}
@@ -246,7 +215,7 @@ export default function Sidebar({
               </button>
             )}
 
-            {canAccessFraudRegister && (
+            {hasFraudAccess && (
               <button
                 onClick={() => setCurrentTab('fraud')}
                 className={navItemClass(currentTab === 'fraud')}

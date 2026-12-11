@@ -88,8 +88,10 @@ async function loadFirebaseServices() {
     getDoc: firestore.getDoc,
     getDocs: firestore.getDocs,
     onSnapshot: firestore.onSnapshot,
+    query: firestore.query,
     serverTimestamp: firestore.serverTimestamp,
     setDoc: firestore.setDoc,
+    where: firestore.where,
   };
 }
 
@@ -98,6 +100,7 @@ async function syncDocToFirestore(collectionName, docId, data, onError) {
   if (!collectionName || !docId) return false;
   try {
     const firebase = await loadFirebaseServices();
+    if (!firebase.firebaseAuth.currentUser) return false;
     await firebase.setDoc(
       firebase.doc(firebase.firestore, collectionName, String(docId)),
       { ...data, updatedAt: firebase.serverTimestamp() },
@@ -200,189 +203,296 @@ export function AppProvider({ children }) {
   // Real-time Cloud Firestore synchronization for all enterprise collections
   useEffect(() => {
     let unsubscribes = [];
+    let authSessionUnsubscribes = [];
+    let authSessionVersion = 0;
+    let authPermissionSignature = null;
+    let hasAuthenticatedSession = false;
     let cancelled = false;
+
+    const stopAuthSessionListeners = () => {
+      authSessionVersion += 1;
+      authSessionUnsubscribes.forEach((unsubscribe) => unsubscribe());
+      authSessionUnsubscribes = [];
+    };
 
     async function initFirestoreSync() {
       try {
         const firebase = await loadFirebaseServices();
         if (cancelled) return;
-
         setFirebaseStatus('connected');
         setFirebaseError(null);
 
-        // Restore active Firebase Auth session if signed in
-        const unsubAuth = firebase.onAuthStateChanged(firebase.firebaseAuth, async (authUser) => {
-          if (!authUser || cancelled) return;
+        const syncAuthenticatedUser = async (authUser) => {
+          stopAuthSessionListeners();
+          if (!authUser || cancelled) {
+            if (hasAuthenticatedSession) {
+              setRisks([]);
+              setFraudRecords([]);
+              setMessages([]);
+              setChannels([]);
+            }
+            hasAuthenticatedSession = false;
+            authPermissionSignature = null;
+            return;
+          }
+          const sessionVersion = authSessionVersion;
+
           try {
             const snap = await firebase.getDoc(firebase.doc(firebase.firestore, 'users', authUser.uid));
-            if (snap.exists() && !cancelled) {
-              const profile = snap.data();
-              const restored = {
-                ...profile,
-                id: profile.id || authUser.uid,
-                firebaseUid: authUser.uid,
-                email: profile.email || authUser.email,
-                role: profile.role || STAFF_TYPES.GENERAL_STAFF,
-                canReviewAndPublish: Boolean(profile.canReviewAndPublish),
-                canManagePermissions: Boolean(profile.canManagePermissions),
-                delegatedBy: profile.delegatedBy || null,
-                dismissedNotifs: Array.isArray(profile.dismissedNotifs) ? profile.dismissedNotifs : [],
-                notifications: Array.isArray(profile.notifications) ? profile.notifications : [],
-              };
-              setCurrentUser(restored);
+            if (cancelled || sessionVersion !== authSessionVersion) return;
+            if (!snap.exists()) {
+              const profileRef = firebase.doc(firebase.firestore, 'users', authUser.uid);
+              let unsubscribeProfile = () => {};
+              unsubscribeProfile = firebase.onSnapshot(
+                profileRef,
+                (profileSnapshot) => {
+                  if (!profileSnapshot.exists()) return;
+                  unsubscribeProfile();
+                  if (sessionVersion === authSessionVersion) {
+                    void syncAuthenticatedUser(authUser);
+                  }
+                },
+                (err) => {
+                  console.warn('[Firebase Auth Restore]:', err?.message || err);
+                  setFirebaseStatus('error');
+                  setFirebaseError(getFirebaseErrorMessage(err));
+                }
+              );
+              authSessionUnsubscribes.push(unsubscribeProfile);
+              return;
             }
+
+            const profile = snap.data();
+            const restored = {
+              ...profile,
+              id: profile.id || authUser.uid,
+              firebaseUid: authUser.uid,
+              email: profile.email || authUser.email,
+              role: profile.role || STAFF_TYPES.GENERAL_STAFF,
+              canReviewAndPublish: Boolean(profile.canReviewAndPublish),
+              canManagePermissions: Boolean(profile.canManagePermissions),
+              canAccessFraudRegister: Boolean(profile.canAccessFraudRegister),
+              delegatedBy: profile.delegatedBy || null,
+              dismissedNotifs: Array.isArray(profile.dismissedNotifs) ? profile.dismissedNotifs : [],
+              notifications: Array.isArray(profile.notifications) ? profile.notifications : [],
+            };
+            authPermissionSignature = [
+              restored.role,
+              restored.canReviewAndPublish,
+              restored.canManagePermissions,
+              restored.canAccessFraudRegister,
+            ].join(':');
+            hasAuthenticatedSession = true;
+            setCurrentUser(restored);
+            setRisks([]);
+            setFraudRecords([]);
+            setFirebaseStatus('connected');
+            setFirebaseError(null);
+
+            const sessionUnsubscribes = [];
+            const risksCol = firebase.collection(firebase.firestore, 'risks');
+            const riskSnapshots = new Map();
+            const updateRisks = (key, snapshot) => {
+              riskSnapshots.set(
+                key,
+                snapshot.docs.map((docSnapshot) => ({
+                  ...docSnapshot.data(),
+                  id: docSnapshot.data().id || docSnapshot.id,
+                }))
+              );
+              const byId = new Map();
+              riskSnapshots.forEach((records) => records.forEach((risk) => byId.set(risk.id, risk)));
+              const cloudRisks = Array.from(byId.values()).sort((a, b) =>
+                (b.dateIdentified || '').localeCompare(a.dateIdentified || '')
+              );
+              setRisks(cloudRisks);
+            };
+            const handleRiskListenerError = (err) => {
+              console.warn('[Firestore] risks listener:', err?.message);
+              setFirebaseStatus('error');
+              setFirebaseError(getFirebaseErrorMessage(err));
+            };
+
+            if (profile.canReviewAndPublish || profile.canManagePermissions) {
+              sessionUnsubscribes.push(
+                firebase.onSnapshot(
+                  risksCol,
+                  (snapshot) => updateRisks('all', snapshot),
+                  handleRiskListenerError
+                )
+              );
+            } else {
+              const publishedRisksQuery = firebase.query(
+                risksCol,
+                firebase.where('status', '==', 'published')
+              );
+              const ownRisksQuery = firebase.query(
+                risksCol,
+                firebase.where('reportedBy.id', '==', authUser.uid)
+              );
+              sessionUnsubscribes.push(
+                firebase.onSnapshot(
+                  publishedRisksQuery,
+                  (snapshot) => updateRisks('published', snapshot),
+                  handleRiskListenerError
+                ),
+                firebase.onSnapshot(
+                  ownRisksQuery,
+                  (snapshot) => updateRisks('own', snapshot),
+                  handleRiskListenerError
+                )
+              );
+            }
+
+            const msgsCol = firebase.collection(firebase.firestore, 'messages');
+            sessionUnsubscribes.push(
+              firebase.onSnapshot(
+                msgsCol,
+                (snapshot) => {
+                  const cloudMessages = snapshot.docs
+                    .map((docSnapshot) => ({
+                      ...docSnapshot.data(),
+                      id: docSnapshot.data().id || docSnapshot.id,
+                    }))
+                    .sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+                  setMessages(cloudMessages);
+                },
+                (err) => console.warn('[Firestore] messages listener:', err?.message)
+              )
+            );
+
+            const channelsCol = firebase.collection(firebase.firestore, 'channels');
+            sessionUnsubscribes.push(
+              firebase.onSnapshot(
+                channelsCol,
+                (snapshot) => {
+                  setChannels(
+                    snapshot.docs.map((docSnapshot) => ({
+                      ...docSnapshot.data(),
+                      id: docSnapshot.data().id || docSnapshot.id,
+                    }))
+                  );
+                },
+                (err) => console.warn('[Firestore] channels listener:', err?.message)
+              )
+            );
+
+            if (profile.canAccessFraudRegister || profile.canManagePermissions) {
+              const fraudCol = firebase.collection(firebase.firestore, 'fraud');
+              sessionUnsubscribes.push(
+                firebase.onSnapshot(
+                  fraudCol,
+                  (snapshot) => {
+                    setFraudRecords(
+                      snapshot.docs.map((docSnapshot) => ({
+                        ...docSnapshot.data(),
+                        id: docSnapshot.data().id || docSnapshot.id,
+                      }))
+                    );
+                  },
+                  (err) => console.warn('[Firestore] fraud listener:', err?.message)
+                )
+              );
+            }
+
+            const usersCol = firebase.collection(firebase.firestore, 'users');
+            sessionUnsubscribes.push(
+              firebase.onSnapshot(
+                usersCol,
+                (snapshot) => {
+                  const cloudUsers = snapshot.docs.map((docSnapshot) => {
+                    const data = docSnapshot.data() || {};
+                    const resolvedName =
+                      data.name ||
+                      data.displayName ||
+                      data.fullName ||
+                      (data.email ? data.email.split('@')[0] : 'Staff Member');
+                    return {
+                      ...data,
+                      id: data.id || data.uid || docSnapshot.id,
+                      firebaseUid: data.firebaseUid || data.uid || docSnapshot.id,
+                      name: resolvedName,
+                      role: data.role || STAFF_TYPES.GENERAL_STAFF,
+                      canReviewAndPublish: Boolean(data.canReviewAndPublish),
+                      canManagePermissions: Boolean(data.canManagePermissions),
+                      canAccessFraudRegister: Boolean(data.canAccessFraudRegister),
+                      staffId: data.staffId || `EE-STF-${docSnapshot.id.slice(-6).toUpperCase()}`,
+                      avatar: data.avatar || resolvedName.slice(0, 2).toUpperCase(),
+                    };
+                  });
+
+                  setUsers((prev) => {
+                    const byEmail = new Map();
+                    prev.forEach((user) => byEmail.set((user.email || user.id).toLowerCase(), user));
+                    cloudUsers.forEach((cloudUser) => {
+                      const key = (cloudUser.email || cloudUser.id).toLowerCase();
+                      const existing = byEmail.get(key) || {};
+                      byEmail.set(key, { ...existing, ...cloudUser });
+                    });
+                    return Array.from(byEmail.values());
+                  });
+
+                  const match = cloudUsers.find((cloudUser) => cloudUser.firebaseUid === authUser.uid);
+                  if (match) {
+                    const nextPermissionSignature = [
+                      match.role,
+                      Boolean(match.canReviewAndPublish),
+                      Boolean(match.canManagePermissions),
+                      Boolean(match.canAccessFraudRegister),
+                    ].join(':');
+                    if (nextPermissionSignature !== authPermissionSignature) {
+                      void syncAuthenticatedUser(authUser);
+                    }
+                    setCurrentUser((current) => (current ? { ...current, ...match } : current));
+                  }
+                },
+                (err) => {
+                  console.warn('[Firestore] users listener:', err?.message);
+                  setFirebaseStatus('error');
+                  setFirebaseError(getFirebaseErrorMessage(err));
+                }
+              )
+            );
+
+            const securityDocRef = firebase.doc(firebase.firestore, 'settings', 'security');
+            sessionUnsubscribes.push(
+              firebase.onSnapshot(
+                securityDocRef,
+                (securitySnapshot) => {
+                  const existingData = securitySnapshot.exists() ? securitySnapshot.data() || {} : null;
+                  if (!existingData) {
+                    setCompanyCode(DEFAULT_COMPANY_CODE);
+                    setCompanyCodeMeta({ updatedBy: null, updatedAt: null });
+                    return;
+                  }
+                  const resolvedCode = String(existingData.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
+                  setCompanyCode(resolvedCode);
+                  setCompanyCodeMeta({
+                    updatedBy: existingData.updatedBy || 'Security Admin',
+                    updatedAt: existingData.updatedAt?.toDate?.()?.toISOString?.() || null,
+                  });
+                },
+                (err) => console.warn('[Firestore] settings/security listener:', err?.message)
+              )
+            );
+
+            if (cancelled || sessionVersion !== authSessionVersion) {
+              sessionUnsubscribes.forEach((unsubscribe) => unsubscribe());
+              return;
+            }
+            authSessionUnsubscribes = sessionUnsubscribes;
           } catch (err) {
+            if (sessionVersion !== authSessionVersion || cancelled) return;
             console.warn('[Firebase Auth Restore]:', err?.message || err);
+            setFirebaseStatus('error');
+            setFirebaseError(getFirebaseErrorMessage(err));
           }
+        };
+
+        const unsubAuth = firebase.onAuthStateChanged(firebase.firebaseAuth, (authUser) => {
+          void syncAuthenticatedUser(authUser);
         });
         unsubscribes.push(unsubAuth);
-
-        // 1. Sync Risks collection
-        const risksCol = firebase.collection(firebase.firestore, 'risks');
-        const unsubRisks = firebase.onSnapshot(risksCol, (snapshot) => {
-          if (snapshot.empty) {
-            // Seed baseline risks into Firestore if empty
-            INITIAL_RISKS.forEach((r) => syncDocToFirestore('risks', r.id, r));
-            return;
-          }
-          const cloudRisks = snapshot.docs
-            .map((d) => ({ ...d.data(), id: d.data().id || d.id }))
-            .sort((a, b) => (b.dateIdentified || '').localeCompare(a.dateIdentified || ''));
-          setRisks(cloudRisks);
-        }, (err) => {
-          console.warn('[Firestore] risks listener:', err?.message);
-          setFirebaseStatus('error');
-          setFirebaseError(getFirebaseErrorMessage(err));
-        });
-        unsubscribes.push(unsubRisks);
-
-        // 2. Sync Messages collection
-        const msgsCol = firebase.collection(firebase.firestore, 'messages');
-        const unsubMsgs = firebase.onSnapshot(msgsCol, (snapshot) => {
-          if (snapshot.empty) {
-            INITIAL_MESSAGES.forEach((m) => syncDocToFirestore('messages', m.id, m));
-            return;
-          }
-          const cloudMsgs = snapshot.docs
-            .map((d) => ({ ...d.data(), id: d.data().id || d.id }))
-            .sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
-          setMessages(cloudMsgs);
-        }, (err) => console.warn('[Firestore] messages listener:', err?.message));
-        unsubscribes.push(unsubMsgs);
-
-        // 3. Sync Channels collection
-        const channelsCol = firebase.collection(firebase.firestore, 'channels');
-        const unsubChannels = firebase.onSnapshot(channelsCol, (snapshot) => {
-          if (snapshot.empty) {
-            INITIAL_CHANNELS.forEach((c) => syncDocToFirestore('channels', c.id, c));
-            return;
-          }
-          const cloudChannels = snapshot.docs.map((d) => ({ ...d.data(), id: d.data().id || d.id }));
-          setChannels(cloudChannels);
-        }, (err) => console.warn('[Firestore] channels listener:', err?.message));
-        unsubscribes.push(unsubChannels);
-
-        // 4. Sync Fraud Register collection
-        const fraudCol = firebase.collection(firebase.firestore, 'fraud');
-        const unsubFraud = firebase.onSnapshot(fraudCol, (snapshot) => {
-          if (snapshot.empty) {
-            INITIAL_FRAUD_RECORDS.forEach((f) => syncDocToFirestore('fraud', f.id, f));
-            return;
-          }
-          const cloudFraud = snapshot.docs.map((d) => ({ ...d.data(), id: d.data().id || d.id }));
-          setFraudRecords(cloudFraud);
-        }, (err) => console.warn('[Firestore] fraud listener:', err?.message));
-        unsubscribes.push(unsubFraud);
-
-        // 5. Sync Users collection (seed baseline directory if empty & merge all registered users)
-        const usersCol = firebase.collection(firebase.firestore, 'users');
-        const unsubUsers = firebase.onSnapshot(usersCol, (snapshot) => {
-          if (snapshot.empty) {
-            INITIAL_USERS.forEach((u) => syncDocToFirestore('users', u.id, u));
-            return;
-          }
-          const cloudUsers = snapshot.docs.map((d) => {
-            const data = d.data() || {};
-            const resolvedName =
-              data.name ||
-              data.displayName ||
-              data.fullName ||
-              (data.email ? data.email.split('@')[0] : 'Staff Member');
-            return {
-              ...data,
-              id: data.id || data.uid || d.id,
-              firebaseUid: data.firebaseUid || data.uid || d.id,
-              name: resolvedName,
-              role: data.role || STAFF_TYPES.GENERAL_STAFF,
-              staffId: data.staffId || `EE-STF-${d.id.slice(-6).toUpperCase()}`,
-              avatar: data.avatar || resolvedName.slice(0, 2).toUpperCase(),
-            };
-          });
-
-          setUsers((prev) => {
-            const byEmail = new Map();
-            prev.forEach((u) => byEmail.set((u.email || u.id).toLowerCase(), u));
-            cloudUsers.forEach((cu) => {
-              const key = (cu.email || cu.id).toLowerCase();
-              const existing = byEmail.get(key) || {};
-              byEmail.set(key, { ...existing, ...cu });
-            });
-            return Array.from(byEmail.values());
-          });
-
-          // Keep active session synchronized if cloud profile updated (e.g. delegation or profile photo)
-          setCurrentUser((curr) => {
-            if (!curr) return curr;
-            const match = cloudUsers.find(
-              (cu) =>
-                (curr.firebaseUid && cu.firebaseUid === curr.firebaseUid) ||
-                cu.id === curr.id ||
-                (curr.email && cu.email && cu.email.toLowerCase() === curr.email.toLowerCase())
-            );
-            return match ? { ...curr, ...match } : curr;
-          });
-        }, (err) => {
-          console.warn('[Firestore] users listener:', err?.message);
-          setFirebaseStatus('error');
-          setFirebaseError(getFirebaseErrorMessage(err));
-        });
-        unsubscribes.push(unsubUsers);
-
-        // 6. Sync Organization Security Settings (Company Code)
-        const securityDocRef = firebase.doc(firebase.firestore, 'settings', 'security');
-        const unsubSecurity = firebase.onSnapshot(securityDocRef, (snap) => {
-          const existingData = snap.exists() ? snap.data() || {} : null;
-          const isLegacySeed =
-            existingData &&
-            existingData.companyCode === LEGACY_SEEDED_CODE &&
-            existingData.updatedBy === 'System Initialization';
-
-          if (!snap.exists() || isLegacySeed) {
-            firebase.setDoc(
-              securityDocRef,
-              {
-                companyCode: DEFAULT_COMPANY_CODE,
-                updatedBy: 'System Initialization',
-                updatedAt: firebase.serverTimestamp(),
-              },
-              { merge: true }
-            ).catch((seedErr) => {
-              console.warn('[Firestore] security seed error:', seedErr?.message);
-            });
-            setCompanyCode(DEFAULT_COMPANY_CODE);
-            setCompanyCodeMeta({ updatedBy: 'System Initialization', updatedAt: null });
-            return;
-          }
-          const resolvedCode = String(existingData.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
-          setCompanyCode(resolvedCode);
-          setCompanyCodeMeta({
-            updatedBy: existingData.updatedBy || 'Security Admin',
-            updatedAt: existingData.updatedAt?.toDate?.()?.toISOString?.() || null,
-          });
-        }, (err) => {
-          console.warn('[Firestore] settings/security listener:', err?.message);
-        });
-        unsubscribes.push(unsubSecurity);
       } catch (err) {
         console.warn('[Firestore Sync] Running in local fallback mode:', err?.message || err);
         setFirebaseStatus('unconfigured');
@@ -394,6 +504,7 @@ export function AppProvider({ children }) {
 
     return () => {
       cancelled = true;
+      stopAuthSessionListeners();
       unsubscribes.forEach((unsub) => {
         if (typeof unsub === 'function') unsub();
       });
@@ -645,17 +756,7 @@ export function AppProvider({ children }) {
         existingData.companyCode === LEGACY_SEEDED_CODE &&
         existingData.updatedBy === 'System Initialization';
 
-      if (!snap.exists() || isLegacySeed) {
-        await firebase.setDoc(
-          securityRef,
-          {
-            companyCode: DEFAULT_COMPANY_CODE,
-            updatedBy: 'System Initialization',
-            updatedAt: firebase.serverTimestamp(),
-          },
-          { merge: true }
-        );
-      } else {
+      if (snap.exists() && !isLegacySeed) {
         activeCode = String(existingData.companyCode || DEFAULT_COMPANY_CODE).trim().toUpperCase();
       }
 
@@ -830,6 +931,7 @@ export function AppProvider({ children }) {
       area: profile.area || 'Commercial Hub',
       canReviewAndPublish: Boolean(profile.canReviewAndPublish),
       canManagePermissions: Boolean(profile.canManagePermissions),
+      canAccessFraudRegister: Boolean(profile.canAccessFraudRegister),
       delegatedBy: profile.delegatedBy || null,
       dismissedNotifs: Array.isArray(profile.dismissedNotifs) ? profile.dismissedNotifs : [],
       notifications: Array.isArray(profile.notifications) ? profile.notifications : [],
@@ -852,7 +954,7 @@ export function AppProvider({ children }) {
   };
 
   // Register a Firebase account and store its staff profile in Cloud Firestore (requires Firebase Company Code)
-  const registerUser = async ({ name, email, password, role, department, branch, area, companyCode: inputCompanyCode }) => {
+  const registerUser = async ({ name, email, password, department, branch, area, companyCode: inputCompanyCode }) => {
     const codeCheck = await verifyCompanyCodeWithFirebase(inputCompanyCode);
     if (!codeCheck.valid) {
       showToast(codeCheck.error, 'error');
@@ -881,10 +983,7 @@ export function AppProvider({ children }) {
         ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
         : cleanName.slice(0, 2).toUpperCase();
 
-    const safeRole =
-      role && role !== STAFF_TYPES.AUDITOR_HEAD && role !== STAFF_TYPES.COMPLIANCE_HEAD
-        ? role
-        : STAFF_TYPES.GENERAL_STAFF;
+    const safeRole = STAFF_TYPES.GENERAL_STAFF;
 
     let credential;
     let firebase;
@@ -909,6 +1008,7 @@ export function AppProvider({ children }) {
       area: (area || 'Commercial Hub').trim(),
       canReviewAndPublish: false,
       canManagePermissions: false,
+      canAccessFraudRegister: false,
       delegatedBy: null,
       dismissedNotifs: [],
       notifications: [],
@@ -931,6 +1031,7 @@ export function AppProvider({ children }) {
         area: newUser.area,
         canReviewAndPublish: false,
         canManagePermissions: false,
+        canAccessFraudRegister: false,
         delegatedBy: null,
         dismissedNotifs: [],
         notifications: [],
@@ -1250,12 +1351,20 @@ export function AppProvider({ children }) {
     const likelihood = reviewUpdates.likelihood !== undefined ? reviewUpdates.likelihood : target.likelihood;
     const impact = reviewUpdates.impact !== undefined ? reviewUpdates.impact : target.impact;
     const calculated = calculateRiskLevel(likelihood, impact);
+    const assignedOwnerName = String(reviewUpdates.assignedOwner || target.assignedOwner || '')
+      .split(' (')[0]
+      .trim()
+      .toLowerCase();
+    const assignedOwnerUser = users.find(
+      (user) => user.name && assignedOwnerName === user.name.toLowerCase()
+    );
 
     const updatedRisks = risks.map((r) => {
       if (r.id === riskId) {
         const published = {
           ...r,
           ...reviewUpdates,
+          assignedOwnerId: assignedOwnerUser?.firebaseUid || assignedOwnerUser?.id || null,
           likelihood,
           impact,
           riskScore: calculated.score,
@@ -1285,8 +1394,6 @@ export function AppProvider({ children }) {
     const publisherIds = getUserIdentifierSet(currentUser);
     const reporterId = target.reportedBy?.id ? String(target.reportedBy.id) : null;
     const reporterStaffId = target.reportedBy?.staffId ? String(target.reportedBy.staffId) : null;
-    const assignedOwnerName = String(reviewUpdates.assignedOwner || target.assignedOwner || '').toLowerCase();
-
     pushNotificationsToUsers(
       (u) => !getUserIdentifierSet(u).some((id) => publisherIds.includes(id)),
       (u) => {
@@ -1345,9 +1452,10 @@ export function AppProvider({ children }) {
         currentUser.role === STAFF_TYPES.COMPLIANCE_HEAD
     );
     const isAssignedOwner = Boolean(
-      currentUser.name &&
-        targetRisk.assignedOwner &&
-        targetRisk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase())
+      (currentUser.firebaseUid && targetRisk.assignedOwnerId === currentUser.firebaseUid) ||
+        (currentUser.name &&
+          targetRisk.assignedOwner &&
+          targetRisk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase()))
     );
 
     if (!isReviewTeam && !isAssignedOwner) {
