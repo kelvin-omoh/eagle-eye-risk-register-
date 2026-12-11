@@ -964,6 +964,12 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
               }
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
+              onFocus={(event) => {
+                const input = event.currentTarget;
+                requestAnimationFrame(() => {
+                  input.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                });
+              }}
               className="w-full bg-transparent px-2 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
             />
 
