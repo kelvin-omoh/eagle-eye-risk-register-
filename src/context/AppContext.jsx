@@ -805,7 +805,7 @@ export function AppProvider({ children }) {
         updatedBy: currentUser.name,
         updatedAt: new Date().toISOString(),
       });
-      showToast(`Company Login Code updated to ${cleaned}.`, 'success');
+      showToast('Company Login Code updated successfully.', 'success');
       return { success: true, companyCode: cleaned };
     } catch (err) {
       const msg = getFirebaseErrorMessage(err);
@@ -1585,6 +1585,7 @@ export function AppProvider({ children }) {
         firebaseError,
         companyCode,
         companyCodeMeta,
+        verifyCompanyCodeWithFirebase,
         updateCompanyCode,
         loginLockoutUntil,
         failedLoginAttempts,

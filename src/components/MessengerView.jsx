@@ -79,19 +79,33 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
   const [newChannelCategory, setNewChannelCategory] = useState('Risk & Audit');
   const [newChannelDesc, setNewChannelDesc] = useState('');
 
-  const messagesEndRef = useRef(null);
+  const messageFeedRef = useRef(null);
+  const shouldScrollToLatestRef = useRef(false);
+  const wasAtLatestRef = useRef(false);
 
-  const scrollToBottom = (behavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
+  const scrollFeedToTop = () => {
+    shouldScrollToLatestRef.current = false;
+    wasAtLatestRef.current = false;
+    messageFeedRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const scrollFeedToLatest = (behavior = 'smooth') => {
+    const feed = messageFeedRef.current;
+    if (!feed) return;
+    feed.scrollTo({ top: feed.scrollHeight, behavior });
+    wasAtLatestRef.current = true;
+  };
+
+  const openConversation = (conversationId) => {
+    setActiveChatId(conversationId);
+    setIsMobileChatOpen(true);
+    setSearchQuery('');
+    scrollFeedToTop();
   };
 
   useEffect(() => {
-    scrollToBottom('auto');
+    scrollFeedToTop();
   }, [activeChatId]);
-
-  useEffect(() => {
-    scrollToBottom('smooth');
-  }, [messages.length]);
 
   useEffect(() => {
     if (activeChatId && currentUser) {
@@ -124,6 +138,13 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     }
     return [];
   }, [messages, activeChannel, activeColleague, currentUser]);
+
+  useEffect(() => {
+    if (shouldScrollToLatestRef.current || wasAtLatestRef.current) {
+      scrollFeedToLatest('smooth');
+      shouldScrollToLatestRef.current = false;
+    }
+  }, [activeChatId, currentMessages.length]);
 
   // All colleagues excluding current user
   const allColleagues = useMemo(() => {
@@ -251,6 +272,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     if (e) e.preventDefault();
     if (!inputText.trim() && !attachedRisk) return;
 
+    shouldScrollToLatestRef.current = true;
     sendMessage({
       channelId: activeChannel ? activeChannel.id : null,
       recipientId: activeColleague ? activeColleague.id : null,
@@ -279,8 +301,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
       setNewChannelName('');
       setNewChannelDesc('');
       setIsCreateChannelOpen(false);
-      setActiveChatId(created.id);
-      setIsMobileChatOpen(true);
+      openConversation(created.id);
       setSidebarTab('inbox');
     }
   };
@@ -461,11 +482,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                     return (
                       <button
                         key={colleague.id}
-                        onClick={() => {
-                          setActiveChatId(colleague.id);
-                          setIsMobileChatOpen(true);
-                          setSearchQuery('');
-                        }}
+                        onClick={() => openConversation(colleague.id)}
                         className={`w-full text-left p-2.5 rounded-xl transition flex items-center space-x-3 group ${
                           isSelected
                             ? 'bg-slate-900 text-white shadow-sm'
@@ -543,10 +560,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                     return (
                       <button
                         key={channel.id}
-                        onClick={() => {
-                          setActiveChatId(channel.id);
-                          setIsMobileChatOpen(true);
-                        }}
+                        onClick={() => openConversation(channel.id)}
                         className={`w-full text-left px-2.5 py-2 rounded-xl transition flex items-center justify-between group ${
                           isSelected
                             ? 'bg-slate-900 text-white shadow-xs'
@@ -614,10 +628,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
                       return (
                         <button
                           key={colleague.id}
-                          onClick={() => {
-                            setActiveChatId(colleague.id);
-                            setIsMobileChatOpen(true);
-                          }}
+                          onClick={() => openConversation(colleague.id)}
                           className={`w-full text-left p-2.5 rounded-xl transition flex items-start space-x-2.5 group ${
                             isSelected
                               ? 'bg-slate-900 text-white shadow-xs'
@@ -763,7 +774,15 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
         </header>
 
         {/* Message Feed */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-3 sm:py-5 space-y-6">
+        <div
+          ref={messageFeedRef}
+          onScroll={(event) => {
+            const feed = event.currentTarget;
+            wasAtLatestRef.current =
+              feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 48;
+          }}
+          className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-3 sm:py-5 space-y-6"
+        >
           {currentMessages.length === 0 ? (
             <div className="max-w-md mx-auto my-14 text-center p-7 bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
@@ -906,7 +925,6 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
               </div>
             ))
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* Elevated Message Composer */}

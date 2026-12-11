@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   KeyRound,
@@ -10,7 +10,9 @@ import {
   ShieldCheck,
   Eye,
   EyeOff,
-  Copy
+  Copy,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { STAFF_TYPES } from '../data/mockData';
 
@@ -21,6 +23,7 @@ export default function DelegationModal({ isOpen, onClose }) {
     delegatePermission,
     companyCode,
     companyCodeMeta,
+    verifyCompanyCodeWithFirebase,
     updateCompanyCode,
   } = useApp();
 
@@ -34,6 +37,19 @@ export default function DelegationModal({ isOpen, onClose }) {
   const [isUpdatingCode, setIsUpdatingCode] = useState(false);
   const [codeMessage, setCodeMessage] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [isCodeUnlocked, setIsCodeUnlocked] = useState(false);
+  const [unlockCode, setUnlockCode] = useState('');
+  const [isUnlockingCode, setIsUnlockingCode] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'security') {
+      setIsCodeUnlocked(false);
+      setUnlockCode('');
+      setNewCompanyCode('');
+      setShowCurrentCode(false);
+      setCodeMessage(null);
+    }
+  }, [isOpen, activeTab]);
 
   if (!isOpen || !currentUser?.canManagePermissions) return null;
 
@@ -73,13 +89,33 @@ export default function DelegationModal({ isOpen, onClose }) {
     });
 
   const handleCopyCode = async () => {
-    if (!companyCode) return;
+    if (!isCodeUnlocked || !companyCode) return;
     try {
       await navigator.clipboard.writeText(companyCode);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       // ignore clipboard errors
+    }
+  };
+
+  const handleUnlockCompanyCode = async (e) => {
+    e.preventDefault();
+    setCodeMessage(null);
+    setIsUnlockingCode(true);
+    try {
+      const result = await verifyCompanyCodeWithFirebase(unlockCode);
+      if (result?.valid) {
+        setIsCodeUnlocked(true);
+        setUnlockCode('');
+        return;
+      }
+      setCodeMessage({
+        type: 'error',
+        text: result?.error || 'Unable to unlock Company Code management.',
+      });
+    } finally {
+      setIsUnlockingCode(false);
     }
   };
 
@@ -90,14 +126,27 @@ export default function DelegationModal({ isOpen, onClose }) {
     try {
       const res = await updateCompanyCode(newCompanyCode);
       if (res?.success) {
-        setCodeMessage({ type: 'success', text: `Active Company Login Code updated to ${res.companyCode}.` });
+        setCodeMessage({
+          type: 'success',
+          text: 'Company Login Code updated. Unlock again with the new code to continue managing it.',
+        });
         setNewCompanyCode('');
+        setIsCodeUnlocked(false);
+        setShowCurrentCode(false);
       } else {
         setCodeMessage({ type: 'error', text: res?.error || 'Failed to update Company Code.' });
       }
     } finally {
       setIsUpdatingCode(false);
     }
+  };
+
+  const handleClose = () => {
+    setIsCodeUnlocked(false);
+    setUnlockCode('');
+    setNewCompanyCode('');
+    setShowCurrentCode(false);
+    onClose();
   };
 
   return (
@@ -119,7 +168,7 @@ export default function DelegationModal({ isOpen, onClose }) {
                 : 'Manage oversight permissions'}
             </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 shrink-0">
+          <button onClick={handleClose} className="text-slate-400 hover:text-slate-600 p-1 shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -256,7 +305,8 @@ export default function DelegationModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={() => setShowCurrentCode((prev) => !prev)}
-                    className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-[11px] font-semibold flex items-center space-x-1 transition"
+                    disabled={!isCodeUnlocked}
+                    className="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-[11px] font-semibold flex items-center space-x-1 transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {showCurrentCode ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                     <span>{showCurrentCode ? 'Hide' : 'Reveal'}</span>
@@ -265,7 +315,8 @@ export default function DelegationModal({ isOpen, onClose }) {
                     <button
                       type="button"
                       onClick={handleCopyCode}
-                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold flex items-center space-x-1 transition"
+                      disabled={!isCodeUnlocked}
+                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold flex items-center space-x-1 transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {copiedCode ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                       <span>{copiedCode ? 'Copied' : 'Copy'}</span>
@@ -307,41 +358,71 @@ export default function DelegationModal({ isOpen, onClose }) {
             )}
 
             {/* Rotate Company Code Form */}
-            <form onSubmit={handleUpdateCompanyCode} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <div className="space-y-1">
-                <label className="block text-slate-700 font-semibold text-[11px]">
-                  Rotate Company Code
-                </label>
+            {isCodeUnlocked ? (
+              <form onSubmit={handleUpdateCompanyCode} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div className="space-y-1">
+                  <label className="block text-slate-700 font-semibold text-[11px]">
+                    Rotate Company Code
+                  </label>
+                  <input
+                    type="text"
+                    value={newCompanyCode}
+                    onChange={(e) => setNewCompanyCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. 2020"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-wider text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    required
+                  />
+                  <p className="text-[10px] text-slate-400">
+                    Minimum 4 characters. Letters, numbers, hyphens (-), and underscores (_) only.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isUpdatingCode || newCompanyCode.trim().length < 4}
+                  className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition disabled:opacity-50"
+                >
+                  {isUpdatingCode ? 'Saving...' : 'Update Company Code'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleUnlockCompanyCode} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div className="flex items-center space-x-2 text-slate-800">
+                  <Lock className="w-4 h-4 text-emerald-700" />
+                  <label htmlFor="company-code-unlock" className="font-semibold text-[11px]">
+                    Unlock Company Code management
+                  </label>
+                </div>
                 <input
-                  type="text"
-                  value={newCompanyCode}
-                  onChange={(e) => setNewCompanyCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. 2020"
-                  autoComplete="off"
+                  id="company-code-unlock"
+                  type="password"
+                  value={unlockCode}
+                  onChange={(e) => setUnlockCode(e.target.value.toUpperCase())}
+                  placeholder="Enter the current Company Login Code"
+                  autoComplete="current-password"
                   spellCheck={false}
                   className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-wider text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                   required
                 />
-                <p className="text-[10px] text-slate-400">
-                  Minimum 4 characters. Letters, numbers, hyphens (-), and underscores (_) only.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isUpdatingCode || newCompanyCode.trim().length < 4}
-                className="w-full sm:w-auto px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition disabled:opacity-50"
-              >
-                {isUpdatingCode ? 'Saving...' : 'Update Company Code'}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={isUnlockingCode || !unlockCode.trim()}
+                  className="w-full sm:w-auto px-4 py-2 bg-slate-900 hover:bg-black text-white font-semibold rounded-lg text-xs transition disabled:opacity-50 inline-flex items-center justify-center space-x-1.5"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  <span>{isUnlockingCode ? 'Verifying...' : 'Unlock to Change Code'}</span>
+                </button>
+              </form>
+            )}
           </div>
         )}
 
         {/* Footer */}
         <div className="px-4 sm:px-6 py-3 border-t border-slate-100 bg-slate-50 flex justify-end shrink-0">
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="w-full sm:w-auto px-4 py-2 sm:py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white sm:bg-transparent border sm:border-0 border-slate-200 rounded-lg"
           >
             Done
