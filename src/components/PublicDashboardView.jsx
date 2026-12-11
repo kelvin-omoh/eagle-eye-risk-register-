@@ -443,7 +443,6 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
               <h3 className="text-xs font-bold text-slate-900">Key Risk Indicators (KRIs)</h3>
               <p className="text-[11px] text-slate-400">Early warning threshold surveillance</p>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">Ch. 10</span>
           </div>
 
           <div className="space-y-2.5">
@@ -476,7 +475,6 @@ export default function PublicDashboardView({ onNavigateToReport, onNavigateToRe
               <h3 className="text-xs font-bold text-slate-900">Distribution by Statutory Category</h3>
               <p className="text-[11px] text-slate-400">Volume across 10 statutory risk domains</p>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">Ch. 3</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">

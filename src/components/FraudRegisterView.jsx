@@ -1,11 +1,39 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Search, Eye, Lock } from 'lucide-react';
+import { Search, Lock } from 'lucide-react';
+import { STAFF_TYPES } from '../data/mockData';
+
+const AUTHORIZED_FRAUD_ROLES = [
+  STAFF_TYPES.AUDITOR_HEAD,
+  STAFF_TYPES.AUDITOR,
+  STAFF_TYPES.COMPLIANCE_HEAD,
+  STAFF_TYPES.COMPLIANCE_OFFICER,
+  STAFF_TYPES.ENFORCEMENT_TEAM,
+  STAFF_TYPES.HR_TEAM,
+];
 
 export default function FraudRegisterView() {
-  const { fraudRecords } = useApp();
+  const { currentUser, fraudRecords } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecord, setSelectedRecord] = useState(null);
+
+  const isAuthorized = Boolean(
+    currentUser?.canReviewAndPublish || AUTHORIZED_FRAUD_ROLES.includes(currentUser?.role)
+  );
+
+  if (!isAuthorized) {
+    return (
+      <div className="py-16 text-center text-slate-500 text-xs max-w-md mx-auto">
+        <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center mx-auto mb-3">
+          <Lock className="w-6 h-6" />
+        </div>
+        <h3 className="text-sm font-bold text-slate-900">Restricted Enforcement & Audit Area</h3>
+        <p className="mt-1 text-slate-500 leading-relaxed">
+          The Fraud & Incident Register is strictly restricted to Enforcement, Internal Audit, Compliance, and HR personnel.
+        </p>
+      </div>
+    );
+  }
 
   const filtered = fraudRecords.filter(
     (f) =>
@@ -15,14 +43,14 @@ export default function FraudRegisterView() {
   );
 
   return (
-    <div className="space-y-5 max-w-5xl">
+    <div className="space-y-5 max-w-7xl w-full">
       
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-slate-900">Fraud & Incident Register</h2>
           <p className="text-xs text-slate-500">
-            Chapter Nine • Restricted to Enforcement, Internal Audit, and Compliance
+            Restricted to Enforcement, Internal Audit, Compliance, and HR
           </p>
         </div>
 
@@ -95,46 +123,46 @@ export default function FraudRegisterView() {
         </div>
 
         <div className="hidden md:block overflow-x-auto">
-        <table className="w-full min-w-[900px] text-left">
+        <table className="w-full text-left border-collapse">
           <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] font-semibold tracking-wider">
             <tr>
-              <th className="px-5 py-3">Case ID</th>
-              <th className="px-5 py-3">Date</th>
-              <th className="px-5 py-3">Allegation</th>
-              <th className="px-5 py-3">Branch</th>
-              <th className="px-5 py-3">Estimated Loss</th>
-              <th className="px-5 py-3">Recovered</th>
-              <th className="px-5 py-3">Status</th>
-              <th className="px-5 py-3 text-right">Action</th>
+              <th className="px-3.5 lg:px-4 py-3 whitespace-nowrap">Case ID</th>
+              <th className="px-3.5 lg:px-4 py-3 whitespace-nowrap">Date</th>
+              <th className="px-3.5 lg:px-4 py-3">Allegation</th>
+              <th className="px-3.5 lg:px-4 py-3 whitespace-nowrap">Branch</th>
+              <th className="px-3.5 lg:px-4 py-3 whitespace-nowrap">Est. Loss</th>
+              <th className="px-3.5 lg:px-4 py-3 whitespace-nowrap">Recovered</th>
+              <th className="px-3.5 lg:px-4 py-3 whitespace-nowrap">Status</th>
+              <th className="px-3.5 lg:px-4 py-3 text-right whitespace-nowrap">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {filtered.map((record) => (
               <tr key={record.id} className="hover:bg-slate-50 transition">
-                <td className="px-5 py-3.5 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 font-mono font-semibold text-slate-900 whitespace-nowrap">
                   {record.id}
                 </td>
-                <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 text-slate-500 whitespace-nowrap font-mono text-[11px]">
                   {record.dateReported}
                 </td>
-                <td className="px-5 py-3.5 font-medium text-slate-900 max-w-xs truncate">
-                  {record.natureOfAllegation}
+                <td className="px-3.5 lg:px-4 py-3 font-medium text-slate-900 max-w-[210px] xl:max-w-xs">
+                  <span className="line-clamp-2 leading-snug">{record.natureOfAllegation}</span>
                 </td>
-                <td className="px-5 py-3.5 text-slate-600 whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 text-slate-600 max-w-[140px] truncate">
                   {record.branch}
                 </td>
-                <td className="px-5 py-3.5 font-bold text-slate-900 whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 font-bold text-slate-900 whitespace-nowrap font-mono">
                   {record.estimatedFinancialExposure}
                 </td>
-                <td className="px-5 py-3.5 text-emerald-700 font-semibold whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 text-emerald-700 font-semibold whitespace-nowrap font-mono">
                   {record.amountRecovered}
                 </td>
-                <td className="px-5 py-3.5 whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 whitespace-nowrap">
                   <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-[11px] font-medium">
                     {record.status}
                   </span>
                 </td>
-                <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                <td className="px-3.5 lg:px-4 py-3 text-right whitespace-nowrap">
                   <button
                     onClick={() => setSelectedRecord(record)}
                     className="text-xs font-semibold text-emerald-800 hover:text-emerald-900 hover:underline"

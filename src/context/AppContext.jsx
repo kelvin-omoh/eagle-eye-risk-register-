@@ -1334,8 +1334,27 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  // Add mitigation plan
+  // Update mitigation plan (restricted to assigned owner or Review Team)
   const updateMitigationPlan = (riskId, mitigationData) => {
+    const targetRisk = risks.find((r) => r.id === riskId);
+    if (!targetRisk || !currentUser) return false;
+
+    const isReviewTeam = Boolean(
+      currentUser.canReviewAndPublish ||
+        currentUser.role === STAFF_TYPES.AUDITOR_HEAD ||
+        currentUser.role === STAFF_TYPES.COMPLIANCE_HEAD
+    );
+    const isAssignedOwner = Boolean(
+      currentUser.name &&
+        targetRisk.assignedOwner &&
+        targetRisk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase())
+    );
+
+    if (!isReviewTeam && !isAssignedOwner) {
+      showToast('Access Denied: Only the assigned owner or Review Team can update this mitigation plan.', 'error');
+      return false;
+    }
+
     const updatedRisks = risks.map((r) => {
       if (r.id === riskId) {
         const nextRisk = {
@@ -1361,7 +1380,6 @@ export function AppProvider({ children }) {
     });
 
     setRisks(updatedRisks);
-    const targetRisk = risks.find((r) => r.id === riskId);
     if (targetRisk?.assignedOwner && currentUser) {
       const actorIds = getUserIdentifierSet(currentUser);
       const ownerStr = String(targetRisk.assignedOwner).toLowerCase();

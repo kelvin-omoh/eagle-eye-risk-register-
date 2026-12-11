@@ -35,6 +35,17 @@ export default function Sidebar({
 
   const isReviewer = Boolean(currentUser?.canReviewAndPublish);
   const isHead = Boolean(currentUser?.canManagePermissions);
+  const canAccessFraudRegister = Boolean(
+    isReviewer ||
+      [
+        STAFF_TYPES.AUDITOR_HEAD,
+        STAFF_TYPES.AUDITOR,
+        STAFF_TYPES.COMPLIANCE_HEAD,
+        STAFF_TYPES.COMPLIANCE_OFFICER,
+        STAFF_TYPES.ENFORCEMENT_TEAM,
+        STAFF_TYPES.HR_TEAM,
+      ].includes(currentUser?.role)
+  );
 
   const navItemClass = (isActive) =>
     `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all ${
@@ -210,18 +221,20 @@ export default function Sidebar({
             </div>
           </button>
 
-          <button
-            onClick={() => setCurrentTab('fraud')}
-            className={navItemClass(currentTab === 'fraud')}
-          >
-            <div className="flex items-center space-x-2.5">
-              <AlertOctagon className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-              <span>Fraud Register</span>
-            </div>
-            <span className="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">
-              {fraudRecords.length}
-            </span>
-          </button>
+          {canAccessFraudRegister && (
+            <button
+              onClick={() => setCurrentTab('fraud')}
+              className={navItemClass(currentTab === 'fraud')}
+            >
+              <div className="flex items-center space-x-2.5">
+                <AlertOctagon className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                <span>Fraud Register</span>
+              </div>
+              <span className="text-[10px] font-mono bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">
+                {fraudRecords.length}
+              </span>
+            </button>
+          )}
         </div>
 
       </div>

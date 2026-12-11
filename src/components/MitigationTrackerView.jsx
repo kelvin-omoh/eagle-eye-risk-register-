@@ -10,7 +10,21 @@ export default function MitigationTrackerView() {
   const [targetDate, setTargetDate] = useState('');
   const [status, setStatus] = useState('In Progress');
 
-  const risksWithMitigation = risks.filter((r) => r.assignedOwner && r.status === 'published');
+  const isReviewTeam = Boolean(
+    currentUser?.canReviewAndPublish ||
+      currentUser?.role === 'Auditor Head' ||
+      currentUser?.role === 'Compliance Head'
+  );
+
+  // Review Team sees all published risks with an assigned owner;
+  // Operational Owners see only risks assigned to them.
+  const risksWithMitigation = risks.filter((r) => {
+    if (!r.assignedOwner || r.status !== 'published') return false;
+    if (isReviewTeam) return true;
+    return Boolean(
+      currentUser?.name && r.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase())
+    );
+  });
 
   const openEditModal = (risk) => {
     setSelectedRisk(risk);
@@ -43,6 +57,15 @@ export default function MitigationTrackerView() {
       </div>
 
       {/* Grid */}
+      {risksWithMitigation.length === 0 ? (
+        <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-xs text-slate-500">
+          <CheckSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+          <p className="font-bold text-slate-800">No Mitigation Actions Assigned</p>
+          <p className="mt-1">
+            Only assigned operational owners and the Audit/Compliance Review Team can view and update mitigation plans.
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {risksWithMitigation.map((risk) => {
           const plan = risk.mitigationPlan;
@@ -122,6 +145,7 @@ export default function MitigationTrackerView() {
           );
         })}
       </div>
+      )}
 
       {/* Edit Modal */}
       {selectedRisk && (
