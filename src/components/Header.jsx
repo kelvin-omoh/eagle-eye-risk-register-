@@ -5,6 +5,7 @@ import {
   getUserNotificationCutoffMs,
   getUserIdentifierSet,
 } from '../context/AppContext';
+import { canReviewRisks } from '../utils/accessControl';
 import { 
   KeyRound, 
   ArrowRightLeft, 
@@ -99,7 +100,7 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
 
   // 3. Pending review items strictly for authorized Reviewers (excluding their own submissions & already-notified items)
   const unseenPendingRisks = useMemo(() => {
-    if (!currentUser?.canReviewAndPublish) return [];
+    if (!canReviewRisks(currentUser)) return [];
     const notifiedRiskIds = new Set(personalNotifications.map((n) => n.riskId).filter(Boolean));
     return (risks || []).filter((r) => {
       if (r.status !== 'pending_review' && r.status !== 'under_review') return false;
@@ -335,7 +336,7 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
                   ))}
 
                   {/* 1. Review Queue Alert (strictly for authorized reviewers) */}
-                  {currentUser?.canReviewAndPublish && unseenPendingRisks.length > 0 && (
+                  {canReviewRisks(currentUser) && unseenPendingRisks.length > 0 && (
                     <button
                       onClick={() => {
                         if (dismissNotifications) {

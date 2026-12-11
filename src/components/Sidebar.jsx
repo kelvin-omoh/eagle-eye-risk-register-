@@ -17,7 +17,7 @@ import {
   MessageSquare,
   User
 } from 'lucide-react';
-import { canAccessFraudRegister, canAccessMitigationTracker } from '../utils/accessControl';
+import { canAccessFraudRegister, canAccessMitigationTracker, canReviewRisks } from '../utils/accessControl';
 
 export default function Sidebar({
   currentTab = 'dashboard',
@@ -33,7 +33,7 @@ export default function Sidebar({
   const myReportsCount = currentUser ? risks.filter((r) => r.reportedBy?.id === currentUser.id).length : 0;
   const publishedCount = risks.filter((r) => r.status === 'published').length;
 
-  const isReviewer = Boolean(currentUser?.canReviewAndPublish);
+  const isReviewer = canReviewRisks(currentUser);
   const isHead = Boolean(currentUser?.canManagePermissions);
   const hasMitigationAccess = canAccessMitigationTracker(currentUser, risks);
   const hasFraudAccess = canAccessFraudRegister(currentUser);

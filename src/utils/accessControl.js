@@ -19,6 +19,10 @@ const FRAUD_REGISTER_ROLES = [
   STAFF_TYPES.HR_TEAM,
 ];
 
+export function canReviewRisks(user) {
+  return Boolean(user?.canReviewAndPublish || user?.canManagePermissions);
+}
+
 export function canAccessMitigationTracker(user, risks = []) {
   if (user?.firebaseUid) {
     return Boolean(
@@ -62,7 +66,7 @@ export function canAccessFraudRegister(user) {
 export function canAccessWorkspaceTab(tab, user, risks = []) {
   switch (tab) {
     case 'review-queue':
-      return Boolean(user?.canReviewAndPublish);
+      return canReviewRisks(user);
     case 'mitigation':
       return canAccessMitigationTracker(user, risks);
     case 'fraud':

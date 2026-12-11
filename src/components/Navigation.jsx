@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
+import { canReviewRisks } from '../utils/accessControl';
 import { 
   LayoutDashboard, 
   BookOpen, 
@@ -85,7 +86,7 @@ export default function Navigation({ currentTab, setCurrentTab }) {
         <div className="flex space-x-1 overflow-x-auto py-2 scrollbar-none">
           {tabs.map((tab) => {
             // Check reviewer only tab visibility
-            if (tab.reviewerOnly && !currentUser?.canReviewAndPublish) {
+            if (tab.reviewerOnly && !canReviewRisks(currentUser)) {
               return null;
             }
             // Check admin / delegation only tab

@@ -22,10 +22,11 @@ import {
   calculateRiskLevel, 
   STAFF_TYPES 
 } from '../data/mockData';
+import { canReviewRisks } from '../utils/accessControl';
 import RiskReportForm from './RiskReportForm';
 
 export default function ReviewQueueView() {
-  const { currentUser, risks, publishRisk } = useApp();
+  const { currentUser, risks, publishRisk, firebaseStatus, firebaseError } = useApp();
   const [selectedRisk, setSelectedRisk] = useState(null);
   const [editingRisk, setEditingRisk] = useState(null);
 
@@ -36,7 +37,7 @@ export default function ReviewQueueView() {
   const [reviewerNotes, setReviewerNotes] = useState('');
   const [escalationPath, setEscalationPath] = useState('');
 
-  if (!currentUser?.canReviewAndPublish) {
+  if (!canReviewRisks(currentUser)) {
     return (
       <div className="py-16 text-center text-slate-500 text-xs max-w-md mx-auto">
         <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center mx-auto mb-3">
@@ -139,7 +140,16 @@ export default function ReviewQueueView() {
       </div>
 
       {/* 3. Pending Queue Feed */}
-      {pendingRisks.length === 0 ? (
+      {pendingRisks.length === 0 && (firebaseStatus === 'error' || firebaseStatus === 'unconfigured') ? (
+        <div className="bg-rose-50 rounded-xl border border-rose-200 p-8 text-center">
+          <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-2" />
+          <h3 className="text-sm font-bold text-rose-900">Unable to Verify Review Queue</h3>
+          <p className="text-xs text-rose-800 mt-1 max-w-md mx-auto">
+            Live Firebase synchronization is unavailable, so pending staff reports may not be visible.
+            {firebaseError ? ` ${firebaseError}` : ' Check the connection and Firebase permissions, then reload.'}
+          </p>
+        </div>
+      ) : pendingRisks.length === 0 ? (
         <div className="bg-white rounded-xl border border-slate-200/90 p-12 text-center shadow-sm">
           <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
           <h3 className="text-sm font-bold text-slate-800">Queue is Clear</h3>

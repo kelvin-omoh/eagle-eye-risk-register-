@@ -4,7 +4,7 @@ import { RISK_CATEGORIES, LIKELIHOOD_LEVELS, IMPACT_LEVELS, calculateRiskLevel }
 import { Send, Lock, Paperclip, AlertCircle, CheckCircle2, ShieldCheck, X } from 'lucide-react';
 
 export default function RiskReportForm({ editRisk = null, onComplete }) {
-  const { currentUser, submitNewRisk, updateRiskReport, risks } = useApp();
+  const { currentUser, submitNewRisk, updateRiskReport } = useApp();
 
   const isEditing = Boolean(editRisk);
 
@@ -27,13 +27,17 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
   const [impact, setImpact] = useState(editRisk ? editRisk.impact : 2);
   const [evidenceFiles, setEvidenceFiles] = useState(editRisk?.evidence || []);
   const [simulatedFileName, setSimulatedFileName] = useState('');
+  const [newRiskId] = useState(
+    () => `ERRMS-${new Date().getFullYear()}-${globalThis.crypto.randomUUID().toUpperCase()}`
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Confirmation modal state
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const selectedCategory = RISK_CATEGORIES.find((c) => c.id === categoryId) || RISK_CATEGORIES[0];
   const calculatedRisk = calculateRiskLevel(likelihood, impact);
-  const refId = editRisk ? editRisk.id : `ERRMS-2026-${String(risks.length + 1).padStart(3, '0')}`;
+  const refId = editRisk ? editRisk.id : newRiskId;
 
   const handleInitialFormSubmit = (e) => {
     e.preventDefault();
@@ -47,7 +51,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
     setShowConfirmModal(true);
   };
 
-  const handleFinalConfirmedSubmit = () => {
+  const handleFinalConfirmedSubmit = async () => {
     const payload = {
       title,
       category: selectedCategory.name,
@@ -64,14 +68,20 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
       evidence: evidenceFiles,
     };
 
-    setShowConfirmModal(false);
-
     if (isEditing) {
       const ok = updateRiskReport(editRisk.id, payload);
+      setShowConfirmModal(false);
       if (ok && onComplete) onComplete();
-    } else {
-      submitNewRisk(payload);
-      if (onComplete) onComplete();
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const result = await submitNewRisk({ ...payload, id: refId });
+      setShowConfirmModal(false);
+      if (result?.success && onComplete) onComplete();
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -399,18 +409,20 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
             <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => setShowConfirmModal(false)}
-                className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg border sm:border-0 border-slate-200 hover:bg-slate-200 transition"
+                className="w-full sm:w-auto px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 rounded-lg border sm:border-0 border-slate-200 hover:bg-slate-200 transition disabled:opacity-50"
               >
                 Go Back & Review
               </button>
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={handleFinalConfirmedSubmit}
-                className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm flex items-center space-x-1.5"
+                className="w-full sm:w-auto justify-center bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition shadow-sm flex items-center space-x-1.5 disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Yes, Confirm & Submit</span>
+                <span>{isSubmitting ? 'Saving to shared register...' : 'Yes, Confirm & Submit'}</span>
               </button>
             </div>
 

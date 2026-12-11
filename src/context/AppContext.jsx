@@ -3,6 +3,7 @@ import { INITIAL_USERS, INITIAL_RISKS, INITIAL_FRAUD_RECORDS, INITIAL_KRIS, STAF
 import { INITIAL_CHANNELS, INITIAL_MESSAGES } from '../data/mockMessages';
 import { generate50Users, generate300Risks, generateExpandedFraudRecords } from '../data/simulationGenerator';
 import { db, DB_TABLES } from '../services/db';
+import { canReviewRisks } from '../utils/accessControl';
 
 const AppContext = createContext();
 const DEFAULT_COMPANY_CODE = '2020';
@@ -100,7 +101,12 @@ async function syncDocToFirestore(collectionName, docId, data, onError) {
   if (!collectionName || !docId) return false;
   try {
     const firebase = await loadFirebaseServices();
-    if (!firebase.firebaseAuth.currentUser) return false;
+    if (!firebase.firebaseAuth.currentUser) {
+      const error = new Error('No active Firebase account is signed in.');
+      error.code = 'auth/no-current-user';
+      if (onError) onError(error);
+      return false;
+    }
     await firebase.setDoc(
       firebase.doc(firebase.firestore, collectionName, String(docId)),
       { ...data, updatedAt: firebase.serverTimestamp() },
@@ -119,6 +125,7 @@ function getFirebaseErrorMessage(error) {
     'auth/email-already-in-use': 'An account with this email address already exists.',
     'auth/invalid-credential': 'Incorrect email or password. Please check your details and try again.',
     'auth/invalid-email': 'Please enter a valid email address.',
+    'auth/no-current-user': 'No active Firebase account is signed in. Sign in with your staff account and try again.',
     'auth/operation-not-allowed': 'Sign-in is currently unavailable. Please contact your administrator.',
     'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
     'auth/user-disabled': 'This account has been disabled. Please contact your administrator.',
@@ -265,7 +272,7 @@ export function AppProvider({ children }) {
             const profile = snap.data();
             const restored = {
               ...profile,
-              id: profile.id || authUser.uid,
+              id: authUser.uid,
               firebaseUid: authUser.uid,
               email: profile.email || authUser.email,
               role: profile.role || STAFF_TYPES.GENERAL_STAFF,
@@ -313,7 +320,7 @@ export function AppProvider({ children }) {
               setFirebaseError(getFirebaseErrorMessage(err));
             };
 
-            if (profile.canReviewAndPublish || profile.canManagePermissions) {
+            if (canReviewRisks(profile)) {
               sessionUnsubscribes.push(
                 firebase.onSnapshot(
                   risksCol,
@@ -409,8 +416,8 @@ export function AppProvider({ children }) {
                       (data.email ? data.email.split('@')[0] : 'Staff Member');
                     return {
                       ...data,
-                      id: data.id || data.uid || docSnapshot.id,
-                      firebaseUid: data.firebaseUid || data.uid || docSnapshot.id,
+                      id: docSnapshot.id,
+                      firebaseUid: docSnapshot.id,
                       name: resolvedName,
                       role: data.role || STAFF_TYPES.GENERAL_STAFF,
                       canReviewAndPublish: Boolean(data.canReviewAndPublish),
@@ -1214,13 +1221,8 @@ export function AppProvider({ children }) {
   };
 
   // Submit a new risk report (by staff)
-  const submitNewRisk = (riskData) => {
-    const maxNumericId = risks.reduce((max, r) => {
-      const m = String(r.id || '').match(/(\d+)$/);
-      const num = m ? parseInt(m[1], 10) : 0;
-      return num > max ? num : max;
-    }, 0);
-    const newRefId = `ERRMS-2026-${String(maxNumericId + 1).padStart(3, '0')}`;
+  const submitNewRisk = async (riskData) => {
+    const newRefId = riskData.id || `ERRMS-${new Date().getFullYear()}-${globalThis.crypto.randomUUID().toUpperCase()}`;
     const calculated = calculateRiskLevel(riskData.likelihood || 1, riskData.impact || 1);
 
     const newRisk = {
@@ -1230,7 +1232,7 @@ export function AppProvider({ children }) {
       categoryId: riskData.categoryId,
       dateIdentified: riskData.dateIdentified || new Date().toISOString().split('T')[0],
       reportedBy: {
-        id: currentUser.id,
+        id: currentUser.firebaseUid || currentUser.uid || currentUser.id,
         name: currentUser.name,
         staffId: currentUser.staffId,
         designation: currentUser.role,
@@ -1267,14 +1269,24 @@ export function AppProvider({ children }) {
     };
 
     const submitterIds = getUserIdentifierSet(currentUser);
-    setRisks([newRisk, ...risks]);
-    syncDocToFirestore('risks', newRisk.id, newRisk, () => {
-      showToast('Your risk report was saved, but live sync was interrupted. Please check your connection.', 'error');
+    let writeError = null;
+    const savedToCloud = await syncDocToFirestore('risks', newRisk.id, newRisk, (error) => {
+      writeError = error;
     });
+    if (!savedToCloud) {
+      const reason = writeError
+        ? getFirebaseErrorMessage(writeError)
+        : 'Check your connection and Firebase permissions, then try again.';
+      const error = `Report ${newRefId} was not saved to the shared register. ${reason}`;
+      showToast(error, 'error');
+      return { success: false, error };
+    }
+
+    setRisks((currentRisks) => [newRisk, ...currentRisks.filter((risk) => risk.id !== newRisk.id)]);
 
     // Notify ONLY authorized Reviewers / Auditors / Compliance (excluding the submitter)
     pushNotificationsToUsers(
-      (u) => Boolean(u.canReviewAndPublish) && !getUserIdentifierSet(u).some((id) => submitterIds.includes(id)),
+      (u) => canReviewRisks(u) && !getUserIdentifierSet(u).some((id) => submitterIds.includes(id)),
       {
         type: 'review_required',
         title: 'New Risk Pending Review',
@@ -1285,7 +1297,7 @@ export function AppProvider({ children }) {
     );
 
     showToast(`Risk report ${newRefId} submitted successfully! Pending audit & compliance review.`, 'success');
-    return newRisk;
+    return { success: true, risk: newRisk };
   };
 
   // Edit an existing risk report:
@@ -1299,7 +1311,7 @@ export function AppProvider({ children }) {
     }
 
     // STRICT CHECK: Reporters cannot edit submitted risks!
-    if (!currentUser?.canReviewAndPublish) {
+    if (!canReviewRisks(currentUser)) {
       showToast('Access Denied: Reporters cannot edit submitted risks. Once confirmed, only authorized Auditors and Compliance Officers can edit reports.', 'error');
       return false;
     }
@@ -1340,7 +1352,7 @@ export function AppProvider({ children }) {
 
   // Publish a risk (Auditor Head, Compliance Head, or designated reviewer only)
   const publishRisk = (riskId, reviewUpdates = {}) => {
-    if (!currentUser?.canReviewAndPublish) {
+    if (!canReviewRisks(currentUser)) {
       showToast('Access Denied: Only Auditor Head, Compliance Head, or an authorized delegate can review and publish.', 'error');
       return false;
     }
