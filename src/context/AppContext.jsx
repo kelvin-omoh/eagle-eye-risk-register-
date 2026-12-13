@@ -941,7 +941,22 @@ export function AppProvider({ children }) {
         : [];
       const normalizedEmail = String(currentUser.email || '').trim().toLowerCase();
 
-      if (!allowedUids.includes(targetDocId) && !allowedEmails.includes(normalizedEmail)) {
+      // Accounts created before the allowlist requirement (2026-12-13T17:56:07Z)
+      // can verify with the Company Code alone. Mirrors isLegacyHeadAccount() in firestore.rules.
+      const ownProfileSnap = await firebase.getDoc(
+        firebase.doc(firebase.firestore, 'users', targetDocId)
+      );
+      const rawCreatedAt = ownProfileSnap.exists() ? ownProfileSnap.data()?.createdAt : null;
+      const createdAtMs =
+        typeof rawCreatedAt?.toMillis === 'function'
+          ? rawCreatedAt.toMillis()
+          : typeof rawCreatedAt === 'string'
+            ? Date.parse(rawCreatedAt)
+            : NaN;
+      const isLegacyHead =
+        Number.isFinite(createdAtMs) && createdAtMs < Date.parse('2026-12-13T17:56:07.000Z');
+
+      if (!isLegacyHead && !allowedUids.includes(targetDocId) && !allowedEmails.includes(normalizedEmail)) {
         const msg =
           'Your account is not on the pre-approved Executive Head allowlist. Contact an existing administrator to approve your head permissions.';
         showToast(msg, 'error');

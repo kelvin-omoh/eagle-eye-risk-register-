@@ -70,6 +70,7 @@ service cloud.firestore {
         request.resource.data.id == request.auth.uid &&
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.firebaseUid == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
         request.resource.data.email == request.auth.token.email &&
         request.resource.data.role in [
           'Auditor Head',
@@ -141,8 +142,18 @@ service cloud.firestore {
         );
     }
 
+    // Accounts created before the allowlist requirement (2026-12-13T17:56:07Z)
+    // may verify with the Company Code alone. New profiles must have
+    // createdAt == request.time, so nobody can backdate an account to qualify.
+    function isLegacyHeadAccount() {
+      return (resource.data.get('createdAt', null) is timestamp &&
+          resource.data.createdAt < timestamp.value(1797184567000)) ||
+        (resource.data.get('createdAt', null) is string &&
+          resource.data.createdAt < '2026-12-13T17:56:07.000Z');
+    }
+
     function validPreApprovedHeadElevation() {
-      return isPreApprovedHead() &&
+      return (isPreApprovedHead() || isLegacyHeadAccount()) &&
         resource.data.get('role', '') in ['Auditor Head', 'Compliance Head'] &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'canReviewAndPublish',
