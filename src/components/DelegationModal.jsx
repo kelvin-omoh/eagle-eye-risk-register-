@@ -57,15 +57,25 @@ export default function DelegationModal({ isOpen, onClose }) {
   const isComplianceHead = currentUser?.role === STAFF_TYPES.COMPLIANCE_HEAD;
   const canManageSecurity = Boolean(currentUser?.canManagePermissions);
 
+  const isAuditOrComplianceRole = (role = '') => {
+    return role === STAFF_TYPES.AUDITOR || role === STAFF_TYPES.COMPLIANCE_OFFICER;
+  };
+
   const delegatableUsers = users
     .filter((u) => {
-      if (u.id === currentUser?.id) return false;
-      if (u.role === STAFF_TYPES.AUDITOR_HEAD || u.role === STAFF_TYPES.COMPLIANCE_HEAD) return false;
+      if (!u) return false;
+      const isSelf =
+        (u.id && currentUser?.id && u.id === currentUser.id) ||
+        (u.firebaseUid && currentUser?.firebaseUid && u.firebaseUid === currentUser.firebaseUid) ||
+        (u.email && currentUser?.email && u.email.toLowerCase() === currentUser.email.toLowerCase());
+      if (isSelf) return false;
+
+      if (!isAuditOrComplianceRole(u.role)) return false;
 
       const eligible = isAuditorHead
         ? u.role === STAFF_TYPES.AUDITOR
         : isComplianceHead
-        ? u.role === STAFF_TYPES.COMPLIANCE_OFFICER || u.role === STAFF_TYPES.AUDITOR
+        ? isAuditOrComplianceRole(u.role)
         : false;
       if (!eligible) return false;
 
@@ -74,6 +84,8 @@ export default function DelegationModal({ isOpen, onClose }) {
         return (
           (u.name || '').toLowerCase().includes(q) ||
           (u.role || '').toLowerCase().includes(q) ||
+          (u.email || '').toLowerCase().includes(q) ||
+          (u.department || '').toLowerCase().includes(q) ||
           (u.branch || '').toLowerCase().includes(q) ||
           (u.staffId || '').toLowerCase().includes(q)
         );
@@ -234,17 +246,22 @@ export default function DelegationModal({ isOpen, onClose }) {
             <div className="p-4 sm:p-6 overflow-y-auto space-y-3 flex-1">
               {delegatableUsers.length === 0 ? (
                 <div className="p-6 sm:p-8 text-center text-slate-400 bg-slate-50 rounded-lg border border-slate-200">
-                  No eligible officers available in your department for delegation.
+                  No eligible Auditor or Compliance staff available for delegation.
                 </div>
               ) : (
                 delegatableUsers.map((officer) => (
                   <div
-                    key={officer.id}
+                    key={officer.firebaseUid || officer.id || officer.email}
                     className="p-3.5 rounded-lg border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className="font-bold text-slate-900">{officer.name}</p>
+                        {officer.firebaseUid && (
+                          <span className="text-[10px] bg-slate-100 text-slate-600 font-medium px-1.5 py-0.5 rounded">
+                            Registered Account
+                          </span>
+                        )}
                         {officer.canReviewAndPublish && (
                           <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-1.5 py-0.5 rounded">
                             Authorized Publisher
@@ -252,7 +269,7 @@ export default function DelegationModal({ isOpen, onClose }) {
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        {officer.role} • {officer.branch}
+                        {officer.role} • {officer.department || 'Operations'} • {officer.branch}
                       </p>
                       {officer.delegatedBy && (
                         <p className="text-[10px] text-slate-400 mt-1">

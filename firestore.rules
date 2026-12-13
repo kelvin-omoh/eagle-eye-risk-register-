@@ -113,13 +113,37 @@ service cloud.firestore {
           resource.data.get('canAccessFraudRegister', false);
     }
 
+    function validDelegationUpdate() {
+      return isAccessAdministrator() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'canReviewAndPublish',
+          'delegatedBy',
+          'updatedAt'
+        ]) &&
+        request.resource.data.get('canReviewAndPublish', false) is bool &&
+        (request.resource.data.get('delegatedBy', null) == null ||
+          request.resource.data.get('delegatedBy', null) is string) &&
+        resource.data.get('role', '') in ['Auditor', 'Compliance Officer'] &&
+        (
+          (staffProfile().get('role', '') == 'Auditor Head' &&
+            resource.data.get('role', '') == 'Auditor') ||
+          (staffProfile().get('role', '') == 'Compliance Head' &&
+            resource.data.get('role', '') in ['Auditor', 'Compliance Officer'])
+        );
+    }
+
     match /users/{userId} {
       allow get: if signedIn() && (request.auth.uid == userId || isStaff());
       allow list: if isStaff();
       allow create: if signedIn() &&
         request.auth.uid == userId &&
         validNewStaffProfile();
-      allow update: if isAccessAdministrator() ||
+      allow update: if validDelegationUpdate() ||
+        (isAccessAdministrator() &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'canReviewAndPublish',
+            'delegatedBy'
+          ])) ||
         (signedIn() && request.auth.uid == userId && validSelfProfileUpdate());
       allow delete: if false;
     }

@@ -1238,19 +1238,28 @@ export function AppProvider({ children }) {
       return false;
     }
 
-    const targetUser = users.find((u) => u.id === targetUserId);
+    const targetUser = users.find(
+      (u) =>
+        u.id === targetUserId ||
+        u.firebaseUid === targetUserId ||
+        u.uid === targetUserId
+    );
     if (!targetUser) return false;
+    const resolvedTargetId = targetUser.id;
 
     // Check authority rules
     const isAuditorHead = currentUser.role === 'Auditor Head';
     const isComplianceHead = currentUser.role === 'Compliance Head';
 
-    if (isAuditorHead && !targetUser.role.includes('Auditor')) {
+    if (isAuditorHead && targetUser.role !== STAFF_TYPES.AUDITOR) {
       showToast('Auditor Head can only delegate publishing rights to members of the Audit team.', 'error');
       return false;
     }
 
-    if (isComplianceHead && !targetUser.role.includes('Compliance') && !targetUser.role.includes('Auditor')) {
+    if (
+      isComplianceHead &&
+      ![STAFF_TYPES.COMPLIANCE_OFFICER, STAFF_TYPES.AUDITOR].includes(targetUser.role)
+    ) {
       showToast('Compliance Head can only delegate to Compliance or Audit personnel.', 'error');
       return false;
     }
@@ -1260,16 +1269,30 @@ export function AppProvider({ children }) {
       : null;
 
     const updatedUsers = users.map((u) => {
-      if (u.id === targetUserId) {
+      if (u.id === resolvedTargetId) {
         const updatedTarget = {
           ...u,
           canReviewAndPublish: grantPermission,
           delegatedBy: delegatedByVal,
         };
-        syncDocToFirestore('users', u.firebaseUid || u.id, {
-          canReviewAndPublish: grantPermission,
-          delegatedBy: delegatedByVal,
-        });
+        void (async () => {
+          try {
+            const firebase = await loadFirebaseServices();
+            const docId = u.firebaseUid || u.uid || u.id;
+            await firebase.setDoc(
+              firebase.doc(firebase.firestore, 'users', docId),
+              {
+                canReviewAndPublish: grantPermission,
+                delegatedBy: delegatedByVal,
+                updatedAt: firebase.serverTimestamp(),
+              },
+              { merge: true }
+            );
+          } catch (error) {
+            console.error('[Delegation Firestore Sync Error]:', error);
+            showToast(getFirebaseErrorMessage(error), 'error');
+          }
+        })();
         return updatedTarget;
       }
       return u;
@@ -1278,7 +1301,7 @@ export function AppProvider({ children }) {
     setUsers(updatedUsers);
 
     // If current logged in user happens to be the updated user, update currentUser state too
-    if (currentUser.id === targetUserId) {
+    if (currentUser.id === resolvedTargetId || currentUser.firebaseUid === targetUser.firebaseUid) {
       setCurrentUser({
         ...currentUser,
         canReviewAndPublish: grantPermission,
@@ -1287,7 +1310,7 @@ export function AppProvider({ children }) {
     }
 
     pushNotificationsToUsers(
-      (u) => u.id === targetUserId,
+      (u) => u.id === resolvedTargetId || (targetUser.firebaseUid && u.firebaseUid === targetUser.firebaseUid),
       {
         type: 'delegation',
         title: grantPermission ? 'Review & Publishing Authority Granted' : 'Review & Publishing Authority Updated',
