@@ -214,6 +214,7 @@ export function AppProvider({ children }) {
     let authSessionVersion = 0;
     let authPermissionSignature = null;
     let hasAuthenticatedSession = false;
+    let riskListenerRetries = 0;
     let cancelled = false;
 
     const stopAuthSessionListeners = () => {
@@ -432,11 +433,33 @@ export function AppProvider({ children }) {
                 (b.dateIdentified || '').localeCompare(a.dateIdentified || '')
               );
               setRisks(cloudRisks);
+              riskListenerRetries = 0;
+              setFirebaseStatus('connected');
+              setFirebaseError(null);
             };
-            const handleRiskListenerError = (err) => {
-              console.warn('[Firestore] risks listener:', err?.message);
+            // Right after a head unlock, the new listeners can race the permission write and get
+            // denied once. Retry the whole session sync a couple of times before showing an error.
+            const handleRiskListenerError = (label) => (err) => {
+              console.warn(`[Firestore] risks listener (${label}):`, err?.code, err?.message);
+              if (
+                err?.code === 'permission-denied' &&
+                riskListenerRetries < 2 &&
+                !cancelled &&
+                sessionVersion === authSessionVersion
+              ) {
+                riskListenerRetries += 1;
+                const retryDelayMs = 1500 * riskListenerRetries;
+                setTimeout(() => {
+                  if (!cancelled && sessionVersion === authSessionVersion) {
+                    void syncAuthenticatedUser(authUser);
+                  }
+                }, retryDelayMs);
+                return;
+              }
               setFirebaseStatus('error');
-              setFirebaseError(getFirebaseErrorMessage(err));
+              setFirebaseError(
+                `${getFirebaseErrorMessage(err)} [risks:${label}${err?.code ? ` · ${err.code}` : ''}]`
+              );
             };
 
             if (canReviewRisks(profile)) {
@@ -444,7 +467,7 @@ export function AppProvider({ children }) {
                 firebase.onSnapshot(
                   risksCol,
                   (snapshot) => updateRisks('all', snapshot),
-                  handleRiskListenerError
+                  handleRiskListenerError('all')
                 )
               );
             } else {
@@ -465,17 +488,17 @@ export function AppProvider({ children }) {
                 firebase.onSnapshot(
                   publishedRisksQuery,
                   (snapshot) => updateRisks('published', snapshot),
-                  handleRiskListenerError
+                  handleRiskListenerError('published')
                 ),
                 firebase.onSnapshot(
                   ownRisksQuery,
                   (snapshot) => updateRisks('own', snapshot),
-                  handleRiskListenerError
+                  handleRiskListenerError('own')
                 ),
                 firebase.onSnapshot(
                   assignedRisksQuery,
                   (snapshot) => updateRisks('assigned', snapshot),
-                  handleRiskListenerError
+                  handleRiskListenerError('assigned')
                 )
               );
             }
@@ -539,9 +562,11 @@ export function AppProvider({ children }) {
                   applyCloudUsersSnapshot(snapshot, authUser);
                 },
                 (err) => {
-                  console.warn('[Firestore] users listener:', err?.message);
+                  console.warn('[Firestore] users listener:', err?.code, err?.message);
                   setFirebaseStatus('error');
-                  setFirebaseError(getFirebaseErrorMessage(err));
+                  setFirebaseError(
+                    `${getFirebaseErrorMessage(err)} [users${err?.code ? ` · ${err.code}` : ''}]`
+                  );
                 }
               )
             );
