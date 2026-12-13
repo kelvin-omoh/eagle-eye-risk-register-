@@ -121,6 +121,7 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
         if (r.status !== 'published') return false;
         if (dismissedIds.includes(r.id)) return false;
         if (notifiedRiskIds.has(r.id)) return false;
+        if (r.reportedBy?.id && myIds.includes(String(r.reportedBy.id))) return false;
         const pubMs = r.publishedAt ? new Date(r.publishedAt).getTime() : 0;
         if (!pubMs || pubMs < cutoffMs) return false;
         if (currentUser.name && String(r.publishedBy || '').includes(currentUser.name)) return false;

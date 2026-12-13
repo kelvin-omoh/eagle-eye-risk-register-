@@ -1493,25 +1493,23 @@ export function AppProvider({ children }) {
     const publisherIds = getUserIdentifierSet(currentUser);
     const reporterId = target.reportedBy?.id ? String(target.reportedBy.id) : null;
     const reporterStaffId = target.reportedBy?.staffId ? String(target.reportedBy.staffId) : null;
+    const isSelfReportedByPublisher =
+      (reporterId && publisherIds.includes(reporterId)) ||
+      (reporterStaffId && currentUser.staffId && String(currentUser.staffId) === reporterStaffId);
+
     pushNotificationsToUsers(
-      (u) => !getUserIdentifierSet(u).some((id) => publisherIds.includes(id)),
       (u) => {
         const uIds = getUserIdentifierSet(u);
+        if (uIds.some((id) => publisherIds.includes(id))) return false;
         const isReporter =
           (reporterId && uIds.includes(reporterId)) ||
           (reporterStaffId && u.staffId && String(u.staffId) === reporterStaffId);
+        if (isReporter && !isSelfReportedByPublisher) return false;
+        return true;
+      },
+      (u) => {
         const isAssignedOwner =
           Boolean(u.name) && Boolean(assignedOwnerName) && assignedOwnerName.includes(u.name.toLowerCase());
-
-        if (isReporter) {
-          return {
-            type: 'my_report_published',
-            title: 'Your Risk Report Was Published',
-            body: `${riskId}: "${target.title}" is now published anonymously on the Central Register.`,
-            targetTab: 'my-reports',
-            riskId,
-          };
-        }
 
         if (isAssignedOwner) {
           return {
