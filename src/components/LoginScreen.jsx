@@ -661,14 +661,20 @@ export default function LoginScreen() {
 
                   <div className="space-y-1">
                     <label className="block text-slate-700 font-semibold text-[11px]">Department</label>
-                    <input
-                      type="text"
+                    <select
                       value={regDepartment}
                       onChange={(e) => setRegDepartment(e.target.value)}
-                      placeholder="Branch Operations"
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 sm:py-2 text-[13px] sm:text-xs text-slate-900 focus:outline-none focus:bg-white focus:border-emerald-600"
-                      required
-                    />
+                    >
+                      <option value="Branch Operations">Branch Operations</option>
+                      <option value="Internal Audit & Inspection">Internal Audit &amp; Inspection</option>
+                      <option value="Compliance and Risk Management">Compliance and Risk Management</option>
+                      <option value="Area Operations & Surveillance">Area Operations &amp; Surveillance</option>
+                      <option value="Regional Management">Regional Management</option>
+                      <option value="Security & Debt Enforcement">Security &amp; Debt Enforcement</option>
+                      <option value="Human Resources">Human Resources</option>
+                      <option value="Credit Operations & Loan Processing">Credit Operations &amp; Loan Processing</option>
+                    </select>
                   </div>
                 </div>
 

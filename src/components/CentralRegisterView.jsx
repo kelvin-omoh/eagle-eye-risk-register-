@@ -196,20 +196,22 @@ export default function CentralRegisterView({ onDiscussRisk }) {
     <div className="w-full space-y-4 max-w-7xl">
       
       {/* 1. Header & Summary Strip */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-        <div>
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
+        <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-sm font-bold text-slate-900 tracking-tight">Enterprise Central Risk Register</h1>
-            <span className="font-mono text-xs font-semibold bg-slate-100 text-slate-800 px-2 py-0.5 rounded">
+            <h1 className="text-base font-bold text-slate-900 tracking-tight">
+              Enterprise Central Risk Register
+            </h1>
+            <span className="font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 px-2 py-0.5 rounded-md">
               {publishedRisks.length} Published
             </span>
             {filtered.length !== publishedRisks.length && (
-              <span className="font-mono text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60 px-2 py-0.5 rounded">
-                {filtered.length} Filtered
+              <span className="font-mono text-[11px] font-semibold bg-slate-900 text-white px-2 py-0.5 rounded-md">
+                {filtered.length} Shown
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500">
             Verified organization-wide repository of evaluated risks • Submissions displayed anonymously (Section 4.5)
           </p>
         </div>
@@ -218,9 +220,9 @@ export default function CentralRegisterView({ onDiscussRisk }) {
         <div className="flex items-center space-x-2 w-full sm:w-auto md:self-auto">
           <button
             onClick={handleExportCSV}
-            className="w-full sm:w-auto px-3 py-2 sm:py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5 shadow-sm"
+            className="w-full sm:w-auto px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5 shadow-2xs"
           >
-            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <Download className="w-3.5 h-3.5 text-slate-300" />
             <span>Export CSV ({filtered.length})</span>
           </button>
         </div>
@@ -229,11 +231,11 @@ export default function CentralRegisterView({ onDiscussRisk }) {
       {/* 2. Interactive Severity Filter Pills Bar */}
       <div className="flex overflow-x-auto sm:flex-wrap items-center gap-1.5 sm:gap-2 pb-1 sm:pb-0 text-xs">
         {[
-          { id: 'all', label: 'All Records', count: publishedRisks.length, style: 'border-slate-300' },
-          { id: 'critical', label: 'Critical Priority', count: criticalCount, style: 'text-red-700 bg-red-50 border-red-200' },
-          { id: 'high', label: 'High Severity', count: highCount, style: 'text-amber-800 bg-amber-50 border-amber-200' },
-          { id: 'medium', label: 'Medium', count: mediumCount, style: 'text-yellow-800 bg-yellow-50 border-yellow-200' },
-          { id: 'low', label: 'Low', count: lowCount, style: 'text-emerald-800 bg-emerald-50 border-emerald-200' },
+          { id: 'all', label: 'All Records', count: publishedRisks.length },
+          { id: 'critical', label: 'Critical', count: criticalCount },
+          { id: 'high', label: 'High', count: highCount },
+          { id: 'medium', label: 'Medium', count: mediumCount },
+          { id: 'low', label: 'Low', count: lowCount },
         ].map((pill) => {
           const isActive = selectedLevel === pill.id;
 
@@ -246,14 +248,16 @@ export default function CentralRegisterView({ onDiscussRisk }) {
               }}
               className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center space-x-1.5 ${
                 isActive
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                  : 'bg-white hover:bg-slate-50 text-slate-600 ' + pill.style
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
               }`}
             >
               <span>{pill.label}</span>
-              <span className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
-                isActive ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600'
-              }`}>
+              <span
+                className={`px-1.5 py-0.2 rounded text-[10px] font-mono ${
+                  isActive ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
                 {pill.count}
               </span>
             </button>
@@ -298,7 +302,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
       />
 
       {/* 4. Search & Filter Bar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200/90 shadow-sm flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between text-xs">
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between text-xs">
         
         {/* Search */}
         <div className="relative flex-1">
@@ -311,8 +315,21 @@ export default function CentralRegisterView({ onDiscussRisk }) {
               setSearchTerm(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-slate-400 bg-slate-50 focus:bg-white"
+            className="w-full pl-8 pr-8 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-400 bg-slate-50 focus:bg-white transition"
           />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setCurrentPage(1);
+              }}
+              aria-label="Clear search"
+              className="text-slate-400 hover:text-slate-600 absolute right-2.5 top-2 p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Dropdown Filters */}
@@ -325,7 +342,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
               setSelectedCategory(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full sm:w-auto py-1.5 px-2.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium text-xs focus:outline-none"
+            className="flex-1 sm:flex-initial py-1.5 px-2.5 border border-slate-200 rounded-lg bg-white text-slate-700 font-medium text-xs focus:outline-none focus:ring-1 focus:ring-slate-400"
           >
             <option value="all">All Categories</option>
             {RISK_CATEGORIES.map((c) => (
@@ -343,10 +360,10 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                 handleResetTimeFilters();
                 setCurrentPage(1);
               }}
-              className="text-rose-600 hover:text-rose-800 text-xs px-2 py-1 font-semibold underline flex items-center space-x-1"
+              className="text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs px-2.5 py-1.5 rounded-lg font-semibold transition flex items-center space-x-1"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>Reset All</span>
+              <span>Reset</span>
             </button>
           )}
 
@@ -354,7 +371,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
       </div>
 
       {/* 5. Enterprise Register: Mobile Card List (< md) + Desktop Table (md+) */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-sm overflow-hidden text-xs">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden text-xs">
         {/* Mobile Stacked Cards */}
         <div className="md:hidden divide-y divide-slate-100">
           {currentRecords.length === 0 ? (
@@ -366,9 +383,9 @@ export default function CentralRegisterView({ onDiscussRisk }) {
               const severityBadge = {
                 Critical: 'bg-red-50 text-red-700 border-red-200',
                 High: 'bg-amber-50 text-amber-800 border-amber-200',
-                Medium: 'bg-yellow-50 text-yellow-800 border-yellow-200',
+                Medium: 'bg-slate-100 text-slate-700 border-slate-200',
                 Low: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-              }[risk.riskLevel] || 'bg-slate-100 text-slate-700';
+              }[risk.riskLevel] || 'bg-slate-100 text-slate-700 border-slate-200';
 
               const isReviewTeam = currentUser?.canReviewAndPublish ||
                 currentUser?.role === 'Auditor Head' ||
@@ -379,13 +396,14 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                 risk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase());
 
               return (
-                <div
+                <article
                   key={risk.id}
                   onClick={() => setViewRisk(risk)}
                   className="p-3.5 space-y-2.5 active:bg-slate-50 transition cursor-pointer"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/60">
+                  {/* Top Row: Ref ID + Severity Badge */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200/80 text-[11px]">
                       {risk.id}
                     </span>
                     <span className={`inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${severityBadge}`}>
@@ -393,48 +411,51 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                     </span>
                   </div>
 
-                  <div>
-                    <h3 className="font-bold text-slate-900 text-xs line-clamp-2 leading-snug">{risk.title}</h3>
-                    <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-500">
-                      <span className="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded">
-                        {risk.category}
-                      </span>
-                    </div>
+                  {/* Title & Category */}
+                  <div className="space-y-1">
+                    <h3 className="font-bold text-slate-900 text-xs leading-snug line-clamp-2 break-words">
+                      {risk.title}
+                    </h3>
+                    <span className="inline-block bg-slate-100 text-slate-600 font-medium px-2 py-0.5 rounded text-[10px] max-w-full truncate">
+                      {risk.category}
+                    </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100">
-                    <div>
+                  {/* Financial Exposure & Date Strip */}
+                  <div className="flex items-start justify-between gap-3 text-[11px] bg-slate-50 px-2.5 py-2 rounded-lg border border-slate-200/60">
+                    <div className="min-w-0 flex-1">
                       <span className="text-[10px] text-slate-400 block">Exposure</span>
-                      <span className="font-mono font-bold text-slate-800">
+                      <span className="font-mono font-bold text-slate-800 break-words block">
                         {risk.estimatedFinancialExposure || 'N/A'}
                       </span>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <span className="text-[10px] text-slate-400 block">Date</span>
-                      <span className="font-mono text-slate-600">{risk.dateIdentified}</span>
+                      <span className="font-mono text-slate-600 whitespace-nowrap">{risk.dateIdentified}</span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                  {/* Footer: Disclosure / Assignment + Actions */}
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] min-w-0">
                       {isAssignedToCurrentUser ? (
-                        <span className="inline-flex items-center space-x-1 bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                        <span className="inline-flex items-center space-x-1 bg-slate-100 text-slate-800 border border-slate-300 px-2 py-0.5 rounded font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-slate-800" />
                           <span>Assigned to You</span>
                         </span>
                       ) : isReviewTeam ? (
-                        <span className="text-slate-600 font-semibold">
-                          Assignee: {risk.assignedOwner?.split(' (')[0] || 'Unassigned'}
+                        <span className="text-slate-600 font-medium truncate">
+                          {risk.assignedOwner?.split(' (')[0] || 'Unassigned'}
                         </span>
-                      ) : null}
-
-                      <span className="inline-flex items-center space-x-1 text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-medium">
-                        <Lock className="w-2.5 h-2.5 text-emerald-600" />
-                        <span>Anonymous Disclosure</span>
-                      </span>
+                      ) : (
+                        <span className="inline-flex items-center space-x-1 text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 font-medium">
+                          <Lock className="w-2.5 h-2.5 text-slate-500" />
+                          <span>Anonymous</span>
+                        </span>
+                      )}
                     </div>
 
-                    <div className="flex items-center space-x-2 ml-auto">
+                    <div className="flex items-center space-x-1.5 shrink-0">
                       {currentUser?.canReviewAndPublish && (
                         <button
                           type="button"
@@ -442,9 +463,9 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                             e.stopPropagation();
                             setEditingRisk(risk);
                           }}
-                          className="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded inline-flex items-center space-x-1"
+                          className="text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg inline-flex items-center space-x-1 transition"
                         >
-                          <Edit3 className="w-3 h-3 text-emerald-600" />
+                          <Edit3 className="w-3 h-3 text-slate-600" />
                           <span>Edit</span>
                         </button>
                       )}
@@ -454,14 +475,14 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                           e.stopPropagation();
                           setViewRisk(risk);
                         }}
-                        className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded inline-flex items-center space-x-1"
+                        className="text-[11px] font-semibold text-slate-900 bg-slate-100 hover:bg-slate-200/90 border border-slate-200/80 px-2.5 py-1 rounded-lg inline-flex items-center space-x-1 transition"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye className="w-3 h-3 text-slate-700" />
                         <span>Inspect</span>
                       </button>
                     </div>
                   </div>
-                </div>
+                </article>
               );
             })
           )}

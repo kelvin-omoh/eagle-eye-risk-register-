@@ -16,8 +16,20 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
   const [description, setDescription] = useState(editRisk ? editRisk.description : '');
   const [circumstances, setCircumstances] = useState(editRisk ? editRisk.circumstances : '');
   const [potentialConsequences, setPotentialConsequences] = useState(editRisk ? editRisk.potentialConsequences : '');
+  const formatNairaExposure = (rawValue) => {
+    if (rawValue === null || rawValue === undefined) return '';
+    const text = String(rawValue).trim();
+    if (!text) return '';
+    if (text.toUpperCase() === 'N/A') return '';
+    const digitsOnly = text.replace(/[^0-9]/g, '');
+    if (!digitsOnly) return '';
+    const normalized = digitsOnly.replace(/^0+(?=\d)/, '');
+    const formattedNumber = Number(normalized).toLocaleString('en-US');
+    return `₦${formattedNumber}`;
+  };
+
   const [estimatedFinancialExposure, setEstimatedFinancialExposure] = useState(
-    editRisk ? editRisk.estimatedFinancialExposure : ''
+    editRisk ? formatNairaExposure(editRisk.estimatedFinancialExposure) : ''
   );
   const [immediateActionTaken, setImmediateActionTaken] = useState(editRisk ? editRisk.immediateActionTaken : '');
   const [recommendedPreventiveMeasures, setRecommendedPreventiveMeasures] = useState(
@@ -60,7 +72,7 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
       description,
       circumstances,
       potentialConsequences,
-      estimatedFinancialExposure: estimatedFinancialExposure.trim() || 'N/A',
+      estimatedFinancialExposure: formatNairaExposure(estimatedFinancialExposure) || 'N/A',
       immediateActionTaken,
       recommendedPreventiveMeasures,
       likelihood,
@@ -213,13 +225,33 @@ export default function RiskReportForm({ editRisk = null, onComplete }) {
         {/* Financial exposure */}
         <div>
           <label className="block font-semibold text-slate-700 mb-1">Estimated Financial Exposure (if any):</label>
-          <input
-            type="text"
-            value={estimatedFinancialExposure}
-            onChange={(e) => setEstimatedFinancialExposure(e.target.value)}
-            placeholder="e.g. ₦450,000 or $2,000"
-            className="w-full p-2 border border-slate-200 rounded-lg bg-white"
-          />
+          <div className="relative flex items-center">
+            <span className="pointer-events-none absolute left-3 font-mono text-xs font-bold text-slate-700">
+              ₦
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9,]*"
+              value={estimatedFinancialExposure.replace(/^₦\s*/, '')}
+              onChange={(e) => {
+                const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                if (!digitsOnly) {
+                  setEstimatedFinancialExposure('');
+                  return;
+                }
+                const normalized = digitsOnly.replace(/^0+(?=\d)/, '');
+                setEstimatedFinancialExposure(`₦${Number(normalized).toLocaleString('en-US')}`);
+              }}
+              placeholder="e.g. 450,000"
+              className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-lg bg-white font-mono text-slate-900 focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+            />
+          </div>
+          {estimatedFinancialExposure && (
+            <p className="mt-1 text-[11px] text-slate-500 font-mono">
+              Recorded value: {estimatedFinancialExposure}
+            </p>
+          )}
         </div>
 
         {/* Actions Taken & Preventive Recommendations */}
