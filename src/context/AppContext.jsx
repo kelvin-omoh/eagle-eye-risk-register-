@@ -821,16 +821,6 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Switch / login user
-  const loginUser = (userId) => {
-    const target = users.find((u) => u.id === userId);
-    if (target) {
-      setToast(null);
-      setCurrentUser(target);
-      showToast(`Signed in as ${target.name} (${target.role})`, 'info');
-    }
-  };
-
   const recordFailedLoginAttempt = () => {
     const activeExpired = loginLockoutUntil && Date.now() >= loginLockoutUntil;
     const baseAttempts = activeExpired ? 0 : failedLoginAttempts;
@@ -1799,7 +1789,6 @@ export function AppProvider({ children }) {
         db,
         users,
         currentUser,
-        loginUser,
         loginWithCredentials,
         registerUser,
         logout,
