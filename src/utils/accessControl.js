@@ -29,7 +29,7 @@ export function canAccessMitigationTracker(user, risks = []) {
       user.canReviewAndPublish ||
         user.canManagePermissions ||
         risks.some(
-          (risk) => risk.status === 'published' && risk.assignedOwnerId === user.firebaseUid
+        (risk) => risk.status === 'published' && risk.assignedOwnerId === user.firebaseUid
         )
     );
   }

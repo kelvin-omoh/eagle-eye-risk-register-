@@ -229,6 +229,125 @@ export function AppProvider({ children }) {
         setFirebaseStatus('connected');
         setFirebaseError(null);
 
+        const applyCloudUsersSnapshot = (snapshot, activeAuthUser = null) => {
+          const cloudUsers = snapshot.docs.map((docSnapshot) => {
+            const data = docSnapshot.data() || {};
+            const resolvedEmail = (data.email || '').trim().toLowerCase();
+            const resolvedName =
+              data.name ||
+              data.displayName ||
+              data.fullName ||
+              (resolvedEmail ? resolvedEmail.split('@')[0] : 'Staff Member');
+            const resolvedCreatedAt =
+              data.createdAt?.toDate?.()?.toISOString?.() ||
+              (typeof data.createdAt === 'string' ? data.createdAt : null);
+            const resolvedUpdatedAt =
+              data.updatedAt?.toDate?.()?.toISOString?.() ||
+              (typeof data.updatedAt === 'string' ? data.updatedAt : null);
+
+            return {
+              ...data,
+              id: data.id || docSnapshot.id,
+              uid: data.uid || docSnapshot.id,
+              firebaseUid: docSnapshot.id,
+              name: resolvedName,
+              email: resolvedEmail || data.email || '',
+              role: data.role || STAFF_TYPES.GENERAL_STAFF,
+              department: data.department || 'Branch Operations',
+              branch: data.branch || 'Head Office, Victoria Island',
+              area: data.area || '',
+              region: data.region || '',
+              phone: data.phone || '',
+              extension: data.extension || '',
+              bio: data.bio || '',
+              canReviewAndPublish: Boolean(data.canReviewAndPublish),
+              canManagePermissions: Boolean(data.canManagePermissions),
+              canAccessFraudRegister: Boolean(data.canAccessFraudRegister),
+              delegatedBy: data.delegatedBy || null,
+              dismissedNotifs: Array.isArray(data.dismissedNotifs) ? data.dismissedNotifs : [],
+              notifications: Array.isArray(data.notifications) ? data.notifications : [],
+              staffId: data.staffId || `EE-STF-${docSnapshot.id.slice(-6).toUpperCase()}`,
+              avatar: data.avatar || resolvedName.slice(0, 2).toUpperCase(),
+              profileImage: data.profileImage || null,
+              createdAt: resolvedCreatedAt,
+              updatedAt: resolvedUpdatedAt,
+            };
+          });
+
+          setUsers((prev) => {
+            const byKey = new Map();
+            const getUserKey = (u) => {
+              const emailKey = (u?.email || '').trim().toLowerCase();
+              if (emailKey) return `email:${emailKey}`;
+              const uidKey = String(u?.firebaseUid || u?.uid || u?.id || '').trim();
+              return uidKey ? `id:${uidKey}` : '';
+            };
+
+            prev.forEach((user) => {
+              const key = getUserKey(user);
+              if (key) {
+                byKey.set(key, user);
+              }
+            });
+
+            cloudUsers.forEach((cloudUser) => {
+              const emailKey = (cloudUser.email || '').trim().toLowerCase();
+              const uidKey = String(cloudUser.firebaseUid || cloudUser.uid || cloudUser.id || '').trim();
+              const existingByEmail = emailKey ? byKey.get(`email:${emailKey}`) : null;
+              const existingById = uidKey ? byKey.get(`id:${uidKey}`) : null;
+              const existing = existingByEmail || existingById || {};
+
+              if (emailKey && uidKey && byKey.has(`id:${uidKey}`) && `email:${emailKey}` !== `id:${uidKey}`) {
+                byKey.delete(`id:${uidKey}`);
+              }
+
+              const mergedUser = {
+                ...existing,
+                ...cloudUser,
+                id: existing.firebaseUid || cloudUser.firebaseUid || cloudUser.id || existing.id,
+                firebaseUid: cloudUser.firebaseUid || existing.firebaseUid || null,
+              };
+
+              const targetKey = emailKey ? `email:${emailKey}` : `id:${uidKey}`;
+              if (targetKey) {
+                byKey.set(targetKey, mergedUser);
+              }
+            });
+
+            return Array.from(byKey.values());
+          });
+
+          if (activeAuthUser) {
+            const match = cloudUsers.find(
+              (cloudUser) =>
+                cloudUser.firebaseUid === activeAuthUser.uid ||
+                (activeAuthUser.email &&
+                  (cloudUser.email || '').toLowerCase() === activeAuthUser.email.toLowerCase())
+            );
+            if (match) {
+              const nextPermissionSignature = [
+                match.role,
+                Boolean(match.canReviewAndPublish),
+                Boolean(match.canManagePermissions),
+                Boolean(match.canAccessFraudRegister),
+              ].join(':');
+              if (nextPermissionSignature !== authPermissionSignature) {
+                void syncAuthenticatedUser(activeAuthUser);
+              }
+              setCurrentUser((current) =>
+                current
+                  ? {
+                      ...current,
+                      ...match,
+                      id: current.firebaseUid || match.firebaseUid || match.id,
+                      firebaseUid: match.firebaseUid || current.firebaseUid || activeAuthUser.uid,
+                    }
+                  : current
+              );
+            }
+          }
+        };
+
         const syncAuthenticatedUser = async (authUser) => {
           stopAuthSessionListeners();
           if (!authUser || cancelled) {
@@ -337,6 +456,11 @@ export function AppProvider({ children }) {
                 risksCol,
                 firebase.where('reportedBy.id', '==', authUser.uid)
               );
+              const assignedRisksQuery = firebase.query(
+                risksCol,
+                firebase.where('assignedOwnerId', '==', authUser.uid),
+                firebase.where('status', '==', 'published')
+              );
               sessionUnsubscribes.push(
                 firebase.onSnapshot(
                   publishedRisksQuery,
@@ -346,6 +470,11 @@ export function AppProvider({ children }) {
                 firebase.onSnapshot(
                   ownRisksQuery,
                   (snapshot) => updateRisks('own', snapshot),
+                  handleRiskListenerError
+                ),
+                firebase.onSnapshot(
+                  assignedRisksQuery,
+                  (snapshot) => updateRisks('assigned', snapshot),
                   handleRiskListenerError
                 )
               );
@@ -407,51 +536,7 @@ export function AppProvider({ children }) {
               firebase.onSnapshot(
                 usersCol,
                 (snapshot) => {
-                  const cloudUsers = snapshot.docs.map((docSnapshot) => {
-                    const data = docSnapshot.data() || {};
-                    const resolvedName =
-                      data.name ||
-                      data.displayName ||
-                      data.fullName ||
-                      (data.email ? data.email.split('@')[0] : 'Staff Member');
-                    return {
-                      ...data,
-                      id: docSnapshot.id,
-                      firebaseUid: docSnapshot.id,
-                      name: resolvedName,
-                      role: data.role || STAFF_TYPES.GENERAL_STAFF,
-                      canReviewAndPublish: Boolean(data.canReviewAndPublish),
-                      canManagePermissions: Boolean(data.canManagePermissions),
-                      canAccessFraudRegister: Boolean(data.canAccessFraudRegister),
-                      staffId: data.staffId || `EE-STF-${docSnapshot.id.slice(-6).toUpperCase()}`,
-                      avatar: data.avatar || resolvedName.slice(0, 2).toUpperCase(),
-                    };
-                  });
-
-                  setUsers((prev) => {
-                    const byEmail = new Map();
-                    prev.forEach((user) => byEmail.set((user.email || user.id).toLowerCase(), user));
-                    cloudUsers.forEach((cloudUser) => {
-                      const key = (cloudUser.email || cloudUser.id).toLowerCase();
-                      const existing = byEmail.get(key) || {};
-                      byEmail.set(key, { ...existing, ...cloudUser });
-                    });
-                    return Array.from(byEmail.values());
-                  });
-
-                  const match = cloudUsers.find((cloudUser) => cloudUser.firebaseUid === authUser.uid);
-                  if (match) {
-                    const nextPermissionSignature = [
-                      match.role,
-                      Boolean(match.canReviewAndPublish),
-                      Boolean(match.canManagePermissions),
-                      Boolean(match.canAccessFraudRegister),
-                    ].join(':');
-                    if (nextPermissionSignature !== authPermissionSignature) {
-                      void syncAuthenticatedUser(authUser);
-                    }
-                    setCurrentUser((current) => (current ? { ...current, ...match } : current));
-                  }
+                  applyCloudUsersSnapshot(snapshot, authUser);
                 },
                 (err) => {
                   console.warn('[Firestore] users listener:', err?.message);
@@ -1096,6 +1181,7 @@ export function AppProvider({ children }) {
       branch: updates.branch !== undefined ? updates.branch.trim() || currentUser.branch : currentUser.branch,
       area: updates.area !== undefined ? updates.area.trim() : currentUser.area || '',
       extension: updates.extension !== undefined ? updates.extension.trim() : currentUser.extension || '',
+      region: updates.region !== undefined ? updates.region.trim() : currentUser.region || '',
       profileImage: updates.profileImage !== undefined ? updates.profileImage : currentUser.profileImage || null,
     };
 
@@ -1122,6 +1208,7 @@ export function AppProvider({ children }) {
               area: updatedUser.area,
               phone: updatedUser.phone,
               extension: updatedUser.extension,
+              region: updatedUser.region,
               bio: updatedUser.bio,
               avatar: updatedUser.avatar,
               profileImage: updatedUser.profileImage,
@@ -1277,7 +1364,7 @@ export function AppProvider({ children }) {
       const reason = writeError
         ? getFirebaseErrorMessage(writeError)
         : 'Check your connection and Firebase permissions, then try again.';
-      const error = `Report ${newRefId} was not saved to the shared register. ${reason}`;
+      const error = `Report ${newRefId} was not saved to Firebase. ${reason}`;
       showToast(error, 'error');
       return { success: false, error };
     }
@@ -1296,7 +1383,7 @@ export function AppProvider({ children }) {
       }
     );
 
-    showToast(`Risk report ${newRefId} submitted successfully! Pending audit & compliance review.`, 'success');
+    showToast(`Risk report ${newRefId} saved to Firebase and submitted for review!`, 'success');
     return { success: true, risk: newRisk };
   };
 

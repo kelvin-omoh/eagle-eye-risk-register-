@@ -33,10 +33,12 @@ export default function MitigationTrackerView() {
   }
 
   // Review Team sees all published risks with an assigned owner;
-  // Operational Owners see only risks assigned to them.
+  // Operational Owners see published risks assigned to them (matching by ID or name).
   const risksWithMitigation = risks.filter((r) => {
     if (!r.assignedOwner || r.status !== 'published') return false;
     if (isReviewTeam) return true;
+    const userIds = [currentUser?.firebaseUid, currentUser?.uid, currentUser?.id].filter(Boolean).map(String);
+    if (r.assignedOwnerId && userIds.includes(String(r.assignedOwnerId))) return true;
     return Boolean(
       currentUser?.name && r.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase())
     );

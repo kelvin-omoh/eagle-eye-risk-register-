@@ -55,6 +55,7 @@ service cloud.firestore {
           'department',
           'branch',
           'area',
+          'region',
           'canReviewAndPublish',
           'canManagePermissions',
           'canAccessFraudRegister',
@@ -82,6 +83,7 @@ service cloud.firestore {
           'department',
           'branch',
           'area',
+          'region',
           'phone',
           'extension',
           'bio',
@@ -115,7 +117,9 @@ service cloud.firestore {
       allow get, list: if isStaff() &&
         (isReviewer() ||
           resource.data.get('status', '') == 'published' ||
-          isOwnRisk(resource.data));
+          isOwnRisk(resource.data) ||
+          (resource.data.get('status', '') == 'published' &&
+            isAssignedMitigationOwner(resource.data)));
       allow create: if isStaff() &&
         request.resource.data.get('reportedBy', {}).get('id', '') == request.auth.uid &&
         request.resource.data.get('status', '') == 'pending_review';
