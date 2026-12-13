@@ -37,6 +37,9 @@ export default function Sidebar({
   const isHead = Boolean(currentUser?.canManagePermissions);
   const hasMitigationAccess = canAccessMitigationTracker(currentUser, risks);
   const hasFraudAccess = canAccessFraudRegister(currentUser);
+  const isUnverifiedHead =
+    (currentUser?.role === 'Auditor Head' || currentUser?.role === 'Compliance Head') &&
+    !currentUser?.canManagePermissions;
 
   const navItemClass = (isActive) =>
     `w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-all ${
@@ -156,6 +159,28 @@ export default function Sidebar({
             </div>
           </button>
         </div>
+
+        {/* Locked hint for heads who haven't verified yet */}
+        {isUnverifiedHead && (
+          <div className="space-y-0.5">
+            <div className="px-3 pb-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+              Oversight
+            </div>
+            <button
+              onClick={() => {
+                const el = document.getElementById('head-verify');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el?.querySelector('input')?.focus();
+              }}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 font-medium transition"
+            >
+              <div className="flex items-center space-x-2.5">
+                <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                <span>Verify head access to unlock</span>
+              </div>
+            </button>
+          </div>
+        )}
 
         {/* Oversight Section */}
         {isReviewer && (

@@ -162,25 +162,28 @@ function DashboardLayout() {
         {/* Company Code Verification Prompt for Unverified Head Accounts */}
         {isUnverifiedHead && (
           <form
+            id="head-verify"
             onSubmit={handleVerifyHead}
-            className="bg-amber-50 border-b border-amber-200 px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+            className="sticky top-14 z-20 bg-amber-50 border-b border-amber-200 px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
           >
-            <span className="text-amber-900 font-medium">
-              <strong>Executive Head Verification Required:</strong> Enter your Company Code to unlock {currentUser.role} oversight &amp; delegation permissions.
+            <span className="text-amber-900 font-medium leading-snug">
+              <strong>Head verification required:</strong>
+              <span className="hidden sm:inline"> Enter your Company Code to unlock {currentUser.role} oversight &amp; delegation permissions.</span>
+              <span className="sm:hidden"> Enter your Company Code to unlock.</span>
             </span>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 sm:shrink-0">
               <input
                 type="password"
                 value={headVerifyCode}
                 onChange={(e) => setHeadVerifyCode(e.target.value)}
                 placeholder="Company Code"
-                className="px-2.5 py-1.5 rounded-md border border-amber-300 bg-white text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                className="flex-1 min-w-0 sm:flex-none px-2.5 py-1.5 rounded-md border border-amber-300 bg-white text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-600"
                 required
               />
               <button
                 type="submit"
                 disabled={isVerifyingHead}
-                className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-50"
+                className="shrink-0 px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-50"
               >
                 {isVerifyingHead ? 'Verifying...' : 'Verify & Unlock'}
               </button>
