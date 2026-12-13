@@ -354,7 +354,7 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
     .replace(/^-+|-+$/g, '');
 
   return (
-    <div className="flex h-[calc(100dvh-9.5rem)] min-h-[26rem] md:h-[calc(100dvh-7.5rem)] md:min-h-0 bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden text-xs">
+    <div className="flex flex-col md:flex-row h-[calc(100dvh-5.25rem)] min-h-[20rem] md:h-[calc(100dvh-7.5rem)] md:min-h-0 bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden text-xs">
       
       {/* ============================================================== */}
       {/* 1. LEFT WORKSPACE RAIL                                         */}
@@ -966,9 +966,9 @@ export default function MessengerView({ defaultActiveId = null, defaultRiskRef =
               onChange={(e) => setInputText(e.target.value)}
               onFocus={(event) => {
                 const input = event.currentTarget;
-                requestAnimationFrame(() => {
-                  input.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-                });
+                setTimeout(() => {
+                  input.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+                }, 150);
               }}
               className="w-full bg-transparent px-2 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
             />

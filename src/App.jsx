@@ -233,7 +233,8 @@ function DashboardLayout() {
       />
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around">
+      {!(currentTab === 'messages') && (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] flex items-center justify-around">
         <button
           type="button"
           onClick={() => setCurrentTab('dashboard')}
@@ -281,17 +282,18 @@ function DashboardLayout() {
           <span className="truncate">Chat</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setCurrentTab('profile')}
-          className={`flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 rounded-xl text-[10px] font-semibold transition ${
-            currentTab === 'profile' ? 'text-emerald-700' : 'text-slate-500'
-          }`}
-        >
-          <User className="w-4 h-4 mb-0.5" />
-          <span className="truncate">Profile</span>
-        </button>
-      </nav>
+          <button
+            type="button"
+            onClick={() => setCurrentTab('profile')}
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1 rounded-xl text-[10px] font-semibold transition ${
+              currentTab === 'profile' ? 'text-emerald-700' : 'text-slate-500'
+            }`}
+          >
+            <User className="w-4 h-4 mb-0.5" />
+            <span className="truncate">Profile</span>
+          </button>
+        </nav>
+      )}
 
     </div>
   );
