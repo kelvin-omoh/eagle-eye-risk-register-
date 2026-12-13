@@ -70,16 +70,29 @@ class ErrorBoundary extends Component {
 }
 
 function DashboardLayout() {
-  const { currentUser, risks, resetAllData, isSimulationActive, toggleSimulation, unreadMessagesCount = 0 } = useApp();
+  const {
+    currentUser,
+    risks,
+    resetAllData,
+    isSimulationActive,
+    toggleSimulation,
+    unreadMessagesCount = 0,
+    verifyHeadAccessWithCompanyCode,
+  } = useApp();
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [messengerPreloadRisk, setMessengerPreloadRisk] = useState(null);
+  const [headVerifyCode, setHeadVerifyCode] = useState('');
+  const [isVerifyingHead, setIsVerifyingHead] = useState(false);
   const mainScrollRef = useRef(null);
   const safeCurrentTab = canAccessWorkspaceTab(currentTab, currentUser, risks)
     ? currentTab
     : 'dashboard';
+  const isUnverifiedHead =
+    (currentUser?.role === 'Auditor Head' || currentUser?.role === 'Compliance Head') &&
+    !currentUser?.canManagePermissions;
 
   useEffect(() => {
     if (safeCurrentTab !== currentTab) {
@@ -97,6 +110,20 @@ function DashboardLayout() {
   const navigateToMessagesWithRisk = (riskId) => {
     setMessengerPreloadRisk(riskId);
     setCurrentTab('messages');
+  };
+
+  const handleVerifyHead = async (e) => {
+    e.preventDefault();
+    if (!verifyHeadAccessWithCompanyCode) return;
+    setIsVerifyingHead(true);
+    try {
+      const res = await verifyHeadAccessWithCompanyCode(headVerifyCode);
+      if (res?.success) {
+        setHeadVerifyCode('');
+      }
+    } finally {
+      setIsVerifyingHead(false);
+    }
   };
 
   return (
@@ -131,6 +158,35 @@ function DashboardLayout() {
           onOpenDelegation={() => setIsDelegationOpen(true)}
           onToggleMobileNav={() => setIsMobileNavOpen((open) => !open)}
         />
+
+        {/* Company Code Verification Prompt for Unverified Head Accounts */}
+        {isUnverifiedHead && (
+          <form
+            onSubmit={handleVerifyHead}
+            className="bg-amber-50 border-b border-amber-200 px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+          >
+            <span className="text-amber-900 font-medium">
+              <strong>Executive Head Verification Required:</strong> Enter your Company Code to unlock {currentUser.role} oversight &amp; delegation permissions.
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <input
+                type="password"
+                value={headVerifyCode}
+                onChange={(e) => setHeadVerifyCode(e.target.value)}
+                placeholder="Company Code"
+                className="px-2.5 py-1.5 rounded-md border border-amber-300 bg-white text-slate-900 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                required
+              />
+              <button
+                type="submit"
+                disabled={isVerifyingHead}
+                className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-50"
+              >
+                {isVerifyingHead ? 'Verifying...' : 'Verify & Unlock'}
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Enterprise Simulation Active Banner (Compact) */}
         {isSimulationActive && (

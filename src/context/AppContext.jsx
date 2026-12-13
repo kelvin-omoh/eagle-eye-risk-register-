@@ -906,6 +906,93 @@ export function AppProvider({ children }) {
     }
   };
 
+  // Verify Company Code to unlock Executive Head permissions for Auditor Head / Compliance Head accounts
+  const verifyHeadAccessWithCompanyCode = async (inputCode) => {
+    if (!currentUser) {
+      return { success: false, error: 'Please sign in first.' };
+    }
+
+    const isEligibleHeadRole =
+      currentUser.role === STAFF_TYPES.AUDITOR_HEAD ||
+      currentUser.role === STAFF_TYPES.COMPLIANCE_HEAD;
+
+    if (!isEligibleHeadRole) {
+      const msg = 'Head verification is only available for Auditor Head and Compliance Head accounts.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    const codeCheck = await verifyCompanyCodeWithFirebase(inputCode);
+    if (!codeCheck.valid) {
+      showToast(codeCheck.error, 'error');
+      return { success: false, error: codeCheck.error };
+    }
+
+    const targetDocId = currentUser.firebaseUid || currentUser.uid || currentUser.id;
+    try {
+      const firebase = await loadFirebaseServices();
+      const allowlistSnap = await firebase.getDoc(
+        firebase.doc(firebase.firestore, 'settings', 'headAllowlist')
+      );
+      const allowlistData = allowlistSnap.exists() ? allowlistSnap.data() || {} : {};
+      const allowedUids = Array.isArray(allowlistData.uids) ? allowlistData.uids : [];
+      const allowedEmails = Array.isArray(allowlistData.emails)
+        ? allowlistData.emails.map((e) => String(e || '').trim().toLowerCase())
+        : [];
+      const normalizedEmail = String(currentUser.email || '').trim().toLowerCase();
+
+      if (!allowedUids.includes(targetDocId) && !allowedEmails.includes(normalizedEmail)) {
+        const msg =
+          'Your account is not on the pre-approved Executive Head allowlist. Contact an existing administrator to approve your head permissions.';
+        showToast(msg, 'error');
+        return { success: false, error: msg };
+      }
+
+      await firebase.setDoc(
+        firebase.doc(firebase.firestore, 'users', targetDocId),
+        {
+          canReviewAndPublish: true,
+          canManagePermissions: true,
+          canAccessFraudRegister: true,
+          updatedAt: firebase.serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      setCurrentUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              canReviewAndPublish: true,
+              canManagePermissions: true,
+              canAccessFraudRegister: true,
+            }
+          : prev
+      );
+
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === currentUser.id || u.firebaseUid === targetDocId
+            ? {
+                ...u,
+                canReviewAndPublish: true,
+                canManagePermissions: true,
+                canAccessFraudRegister: true,
+              }
+            : u
+        )
+      );
+
+      showToast('Executive Head authority verified and unlocked.', 'success');
+      return { success: true };
+    } catch (error) {
+      console.error('[Head Verification Error]:', error);
+      const msg = getFirebaseErrorMessage(error);
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
   // Authenticate with Company Code, Email / Username / Staff ID, and Password
   const loginWithCredentials = async (identifier, password, inputCompanyCode, rememberMe = true) => {
     if (loginLockoutUntil && Date.now() < loginLockoutUntil) {
@@ -1703,6 +1790,7 @@ export function AppProvider({ children }) {
         companyCodeMeta,
         verifyCompanyCodeWithFirebase,
         updateCompanyCode,
+        verifyHeadAccessWithCompanyCode,
         loginLockoutUntil,
         failedLoginAttempts,
       }}

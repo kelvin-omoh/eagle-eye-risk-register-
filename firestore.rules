@@ -132,6 +132,30 @@ service cloud.firestore {
         );
     }
 
+    function isPreApprovedHead() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/settings/headAllowlist) &&
+        (
+          request.auth.uid in get(/databases/$(database)/documents/settings/headAllowlist).data.get('uids', []) ||
+          request.auth.token.email in get(/databases/$(database)/documents/settings/headAllowlist).data.get('emails', [])
+        );
+    }
+
+    function validPreApprovedHeadElevation() {
+      return isPreApprovedHead() &&
+        resource.data.get('role', '') in ['Auditor Head', 'Compliance Head'] &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'canReviewAndPublish',
+          'canManagePermissions',
+          'canAccessFraudRegister',
+          'updatedAt'
+        ]) &&
+        request.resource.data.get('role', '') == resource.data.get('role', '') &&
+        request.resource.data.get('canReviewAndPublish', false) == true &&
+        request.resource.data.get('canManagePermissions', false) == true &&
+        request.resource.data.get('canAccessFraudRegister', false) == true;
+    }
+
     match /users/{userId} {
       allow get: if signedIn() && (request.auth.uid == userId || isStaff());
       allow list: if isStaff();
@@ -144,7 +168,7 @@ service cloud.firestore {
             'canReviewAndPublish',
             'delegatedBy'
           ])) ||
-        (signedIn() && request.auth.uid == userId && validSelfProfileUpdate());
+        (signedIn() && request.auth.uid == userId && (validSelfProfileUpdate() || validPreApprovedHeadElevation()));
       allow delete: if false;
     }
 
@@ -198,9 +222,9 @@ service cloud.firestore {
     }
 
     match /settings/{docId} {
-      allow get: if docId == 'security';
+      allow get: if docId == 'security' || (docId == 'headAllowlist' && isStaff());
       allow list: if false;
-      allow create, update: if docId == 'security' && isAccessAdministrator();
+      allow create, update: if docId in ['security', 'headAllowlist'] && isAccessAdministrator();
       allow delete: if false;
     }
   }
