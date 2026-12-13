@@ -22,6 +22,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { RISK_CATEGORIES } from '../data/mockData';
+import { canReviewRisks } from '../utils/accessControl';
 import TimeFilterControls from './TimeFilterControls';
 import RiskReportForm from './RiskReportForm';
 import { 
@@ -77,10 +78,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
 
   // Filtered & Sorted dataset
   const filtered = useMemo(() => {
-    const isReviewTeam =
-      currentUser?.canReviewAndPublish ||
-      currentUser?.role === 'Auditor Head' ||
-      currentUser?.role === 'Compliance Head';
+    const isReviewTeam = canReviewRisks(currentUser);
 
     const result = publishedRisks.filter((risk) => {
       // 1. Text search (never expose reporter origin or confidential assignee to general staff)
@@ -387,9 +385,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                 Low: 'bg-emerald-50 text-emerald-800 border-emerald-200',
               }[risk.riskLevel] || 'bg-slate-100 text-slate-700 border-slate-200';
 
-              const isReviewTeam = currentUser?.canReviewAndPublish ||
-                currentUser?.role === 'Auditor Head' ||
-                currentUser?.role === 'Compliance Head';
+              const isReviewTeam = canReviewRisks(currentUser);
               const isAssignedToCurrentUser =
                 currentUser?.name &&
                 risk.assignedOwner &&
@@ -562,9 +558,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                       {/* Mitigation Assignment (Confidential) */}
                       <td className="px-4 py-3 whitespace-nowrap">
                         {(() => {
-                          const isReviewTeam = currentUser?.canReviewAndPublish || 
-                            currentUser?.role === 'Auditor Head' || 
-                            currentUser?.role === 'Compliance Head';
+                          const isReviewTeam = canReviewRisks(currentUser);
                           
                           const isAssignedToCurrentUser = 
                             currentUser?.name && 
@@ -786,9 +780,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                     Operational Responsibility:{' '}
                     <strong className="text-slate-800">
                       {(() => {
-                        const isReviewTeam = currentUser?.canReviewAndPublish || 
-                          currentUser?.role === 'Auditor Head' || 
-                          currentUser?.role === 'Compliance Head';
+                        const isReviewTeam = canReviewRisks(currentUser);
                         const isAssignedToCurrentUser = 
                           currentUser?.name && 
                           viewRisk.assignedOwner && 
@@ -809,10 +801,7 @@ export default function CentralRegisterView({ onDiscussRisk }) {
                 <h4 className="font-bold text-slate-800 mb-1.5">System Audit Trail (Chapter 12):</h4>
                 <div className="space-y-1 border-l-2 border-slate-200 pl-3">
                   {viewRisk.auditLogs?.map((log, i) => {
-                    const isReviewTeam =
-                      currentUser?.canReviewAndPublish ||
-                      currentUser?.role === 'Auditor Head' ||
-                      currentUser?.role === 'Compliance Head';
+                    const isReviewTeam = canReviewRisks(currentUser);
                     const safeAction = isReviewTeam
                       ? log.action
                       : String(log.action || '').replace(/assigned owner to [^.]+\.?/gi, 'mitigation ownership assigned.');

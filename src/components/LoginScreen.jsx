@@ -45,6 +45,7 @@ export default function LoginScreen() {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regRole, setRegRole] = useState(STAFF_TYPES.GENERAL_STAFF);
   const [regDepartment, setRegDepartment] = useState('Branch Operations');
   const [regBranch, setRegBranch] = useState(BRANCHES[0]?.branch || 'Head Office, Victoria Island');
 
@@ -162,6 +163,7 @@ export default function LoginScreen() {
           name: regName,
           email: regEmail,
           password: regPassword,
+          role: regRole,
           department: regDepartment,
           branch: regBranch,
           area: selectedBranchObj?.area || 'Commercial Hub',
@@ -654,9 +656,21 @@ export default function LoginScreen() {
                     <label className="block text-slate-700 font-semibold text-[11px]">Designation / Role</label>
                     <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 sm:py-2 text-[13px] sm:text-xs text-slate-700">
                       <Briefcase className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{STAFF_TYPES.GENERAL_STAFF}</span>
+                      <select
+                        value={regRole}
+                        onChange={(e) => setRegRole(e.target.value)}
+                        className="w-full bg-transparent focus:outline-none"
+                      >
+                        {Object.values(STAFF_TYPES).map((roleOption) => (
+                          <option key={roleOption} value={roleOption}>
+                            {roleOption}
+                          </option>
+                        ))}
+                      </select>
                     </div>
-                    <p className="text-[10px] text-slate-500">An administrator assigns additional access after registration.</p>
+                    <p className="text-[10px] text-slate-500">
+                      Selecting a role does not grant access. An administrator must authorize permissions separately.
+                    </p>
                   </div>
 
                   <div className="space-y-1">

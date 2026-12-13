@@ -1046,7 +1046,7 @@ export function AppProvider({ children }) {
   };
 
   // Register a Firebase account and store its staff profile in Cloud Firestore (requires Firebase Company Code)
-  const registerUser = async ({ name, email, password, department, branch, area, companyCode: inputCompanyCode }) => {
+  const registerUser = async ({ name, email, password, role, department, branch, area, companyCode: inputCompanyCode }) => {
     const codeCheck = await verifyCompanyCodeWithFirebase(inputCompanyCode);
     if (!codeCheck.valid) {
       showToast(codeCheck.error, 'error');
@@ -1075,7 +1075,7 @@ export function AppProvider({ children }) {
         ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
         : cleanName.slice(0, 2).toUpperCase();
 
-    const safeRole = STAFF_TYPES.GENERAL_STAFF;
+    const safeRole = Object.values(STAFF_TYPES).includes(role) ? role : STAFF_TYPES.GENERAL_STAFF;
 
     let credential;
     let firebase;
@@ -1543,11 +1543,7 @@ export function AppProvider({ children }) {
     const targetRisk = risks.find((r) => r.id === riskId);
     if (!targetRisk || !currentUser) return false;
 
-    const isReviewTeam = Boolean(
-      currentUser.canReviewAndPublish ||
-        currentUser.role === STAFF_TYPES.AUDITOR_HEAD ||
-        currentUser.role === STAFF_TYPES.COMPLIANCE_HEAD
-    );
+    const isReviewTeam = canReviewRisks(currentUser);
     const isAssignedOwner = Boolean(
       (currentUser.firebaseUid && targetRisk.assignedOwnerId === currentUser.firebaseUid) ||
         (currentUser.name &&

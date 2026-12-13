@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { CheckSquare, Edit3, Lock, ShieldCheck } from 'lucide-react';
-import { canAccessMitigationTracker } from '../utils/accessControl';
+import { canAccessMitigationTracker, canReviewRisks } from '../utils/accessControl';
 
 export default function MitigationTrackerView() {
   const { currentUser, risks, updateMitigationPlan } = useApp();
@@ -12,11 +12,7 @@ export default function MitigationTrackerView() {
   const [status, setStatus] = useState('In Progress');
   const isAuthorized = canAccessMitigationTracker(currentUser, risks);
 
-  const isReviewTeam = Boolean(
-    currentUser?.canReviewAndPublish ||
-      currentUser?.role === 'Auditor Head' ||
-      currentUser?.role === 'Compliance Head'
-  );
+  const isReviewTeam = canReviewRisks(currentUser);
 
   if (!isAuthorized) {
     return (
@@ -118,9 +114,7 @@ export default function MitigationTrackerView() {
                     <div>
                       <span>Domain: <strong className="text-slate-700">{risk.category}</strong></span>
                       {(() => {
-                        const isReviewTeam = currentUser?.canReviewAndPublish || 
-                          currentUser?.role === 'Auditor Head' || 
-                          currentUser?.role === 'Compliance Head';
+                        const isReviewTeam = canReviewRisks(currentUser);
                         const isAssignedToCurrentUser = currentUser?.name && 
                           risk.assignedOwner && 
                           risk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase());

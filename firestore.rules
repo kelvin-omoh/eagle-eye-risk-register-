@@ -71,7 +71,18 @@ service cloud.firestore {
         request.resource.data.uid == request.auth.uid &&
         request.resource.data.firebaseUid == request.auth.uid &&
         request.resource.data.email == request.auth.token.email &&
-        request.resource.data.role == 'Staff / Operations Officer' &&
+        request.resource.data.role in [
+          'Auditor Head',
+          'Compliance Head',
+          'Auditor',
+          'Compliance Officer',
+          'Branch Manager (BM)',
+          'Area Manager (AM)',
+          'Regional Manager (RM)',
+          'Enforcement Team',
+          'HR Team',
+          'Staff / Operations Officer'
+        ] &&
         request.resource.data.canReviewAndPublish == false &&
         request.resource.data.canManagePermissions == false &&
         request.resource.data.canAccessFraudRegister == false;

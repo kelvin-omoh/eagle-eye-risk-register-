@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { canReviewRisks } from '../utils/accessControl';
 import { 
   FileText, 
   Edit3, 
@@ -952,9 +953,7 @@ export default function MyReportsView({ onNavigateToReport }) {
                     </span>
                     <p className="font-semibold text-slate-800 mt-1">
                       {(() => {
-                        const isReviewTeam = currentUser?.canReviewAndPublish || 
-                          currentUser?.role === 'Auditor Head' || 
-                          currentUser?.role === 'Compliance Head';
+                        const isReviewTeam = canReviewRisks(currentUser);
                         const isAssignedToMe = currentUser?.name && 
                           viewingDetailRisk.assignedOwner && 
                           viewingDetailRisk.assignedOwner.toLowerCase().includes(currentUser.name.toLowerCase());
