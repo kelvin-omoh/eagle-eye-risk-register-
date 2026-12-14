@@ -24,6 +24,8 @@ export default function Sidebar({
   setCurrentTab,
   onOpenAuth,
   onOpenDelegation,
+  isAdminPanelAccount = false,
+  onOpenAdminPanel,
   isMobileOpen = false,
   onCloseMobile,
 }) {
@@ -215,6 +217,22 @@ export default function Sidebar({
                 </div>
                 <span className="text-[9px] uppercase tracking-wider bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded font-mono">
                   Head
+                </span>
+              </button>
+            )}
+
+            {isAdminPanelAccount && (
+              <button
+                type="button"
+                onClick={onOpenAdminPanel}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-amber-300 hover:text-amber-200 hover:bg-amber-500/10 font-medium transition"
+              >
+                <div className="flex items-center space-x-2.5">
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                  <span>Admin Panel</span>
+                </div>
+                <span className="text-[9px] uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/30 px-1.5 py-0.2 rounded font-mono">
+                  Admin
                 </span>
               </button>
             )}

@@ -13,6 +13,7 @@ import MessengerView from './components/MessengerView';
 import ProfileView from './components/ProfileView';
 import AuthModal from './components/AuthModal';
 import DelegationModal from './components/DelegationModal';
+import AdminPanelModal from './components/AdminPanelModal';
 import LoginScreen from './components/LoginScreen';
 import { canAccessWorkspaceTab } from './utils/accessControl';
 import { 
@@ -82,6 +83,7 @@ function DashboardLayout() {
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
+  const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [messengerPreloadRisk, setMessengerPreloadRisk] = useState(null);
   const [headVerifyCode, setHeadVerifyCode] = useState('');
@@ -90,6 +92,8 @@ function DashboardLayout() {
   const safeCurrentTab = canAccessWorkspaceTab(currentTab, currentUser, risks)
     ? currentTab
     : 'dashboard';
+  const isAdminPanelAccount =
+    String(currentUser?.email || '').trim().toLowerCase() === 'admin@gmail.com';
   const isUnverifiedHead =
     (currentUser?.role === 'Auditor Head' || currentUser?.role === 'Compliance Head') &&
     !currentUser?.canManagePermissions;
@@ -135,6 +139,8 @@ function DashboardLayout() {
         setCurrentTab={setCurrentTab}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenDelegation={() => setIsDelegationOpen(true)}
+        isAdminPanelAccount={isAdminPanelAccount}
+        onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
         isMobileOpen={isMobileNavOpen}
         onCloseMobile={() => setIsMobileNavOpen(false)}
       />
@@ -156,6 +162,8 @@ function DashboardLayout() {
           setCurrentTab={setCurrentTab}
           onOpenAuth={() => setIsAuthOpen(true)}
           onOpenDelegation={() => setIsDelegationOpen(true)}
+          isAdminPanelAccount={isAdminPanelAccount}
+          onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
           onToggleMobileNav={() => setIsMobileNavOpen((open) => !open)}
         />
 
@@ -289,6 +297,12 @@ function DashboardLayout() {
       <DelegationModal
         isOpen={isDelegationOpen && Boolean(currentUser?.canManagePermissions)}
         onClose={() => setIsDelegationOpen(false)}
+      />
+
+      <AdminPanelModal
+        isOpen={isAdminPanelOpen && isAdminPanelAccount}
+        onClose={() => setIsAdminPanelOpen(false)}
+        isAdminPanelAccount={isAdminPanelAccount}
       />
 
       {/* Mobile Bottom Navigation Bar */}

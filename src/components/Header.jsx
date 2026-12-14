@@ -17,6 +17,7 @@ import {
   LogOut,
   MessageSquare,
   ShieldCheck,
+  ShieldAlert,
   Clock,
   Check,
   User,
@@ -24,7 +25,15 @@ import {
   X
 } from 'lucide-react';
 
-export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpenAuth, onOpenDelegation, onToggleMobileNav }) {
+export default function Header({
+  currentTab = 'dashboard',
+  setCurrentTab,
+  onOpenAuth,
+  onOpenDelegation,
+  isAdminPanelAccount = false,
+  onOpenAdminPanel,
+  onToggleMobileNav,
+}) {
   const { 
     currentUser, 
     risks = [], 
@@ -538,6 +547,20 @@ export default function Header({ currentTab = 'dashboard', setCurrentTab, onOpen
                       >
                         <KeyRound className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Manage Delegations</span>
+                      </button>
+                    )}
+
+                    {isAdminPanelAccount && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserDropdownOpen(false);
+                          onOpenAdminPanel && onOpenAdminPanel();
+                        }}
+                        className="w-full text-left px-3.5 py-1.5 text-amber-800 hover:bg-amber-50 font-medium flex items-center space-x-2"
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Admin Panel</span>
                       </button>
                     )}
                   </div>

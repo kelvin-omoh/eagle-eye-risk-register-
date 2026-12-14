@@ -167,6 +167,12 @@ export function AppProvider({ children }) {
   // Organization Company Code (synced from Firestore settings/security) & Auth Lockout State
   const [companyCode, setCompanyCode] = useState(null);
   const [companyCodeMeta, setCompanyCodeMeta] = useState({ updatedBy: null, updatedAt: null });
+  const [headAllowlist, setHeadAllowlist] = useState({
+    emails: [],
+    uids: [],
+    updatedBy: null,
+    updatedAt: null,
+  });
   const initialLockout = useMemo(() => readAuthLockoutState(), []);
   const [failedLoginAttempts, setFailedLoginAttempts] = useState(initialLockout.attempts);
   const [loginLockoutUntil, setLoginLockoutUntil] = useState(initialLockout.lockoutUntil);
@@ -590,6 +596,29 @@ export function AppProvider({ children }) {
                   });
                 },
                 (err) => console.warn('[Firestore] settings/security listener:', err?.message)
+              )
+            );
+
+            const allowlistDocRef = firebase.doc(firebase.firestore, 'settings', 'headAllowlist');
+            sessionUnsubscribes.push(
+              firebase.onSnapshot(
+                allowlistDocRef,
+                (allowlistSnapshot) => {
+                  const data = allowlistSnapshot.exists() ? allowlistSnapshot.data() || {} : {};
+                  const emails = Array.isArray(data.emails)
+                    ? [...new Set(data.emails.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))]
+                    : [];
+                  const uids = Array.isArray(data.uids)
+                    ? [...new Set(data.uids.map((u) => String(u || '').trim()).filter(Boolean))]
+                    : [];
+                  setHeadAllowlist({
+                    emails,
+                    uids,
+                    updatedBy: data.updatedBy || null,
+                    updatedAt: data.updatedAt?.toDate?.()?.toISOString?.() || null,
+                  });
+                },
+                (err) => console.warn('[Firestore] settings/headAllowlist listener:', err?.message)
               )
             );
 
@@ -1018,6 +1047,177 @@ export function AppProvider({ children }) {
     } catch (error) {
       console.error('[Head Verification Error]:', error);
       const msg = getFirebaseErrorMessage(error);
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
+  const isAdminPanelAccount =
+    String(currentUser?.email || '').trim().toLowerCase() === 'admin@gmail.com';
+
+  const addHeadAllowlistEntry = async (rawEntry) => {
+    if (!currentUser?.canManagePermissions && !isAdminPanelAccount) {
+      const msg = 'Unauthorized: Only an administrator can update the head allowlist.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    const trimmed = String(rawEntry || '').trim();
+    if (!trimmed) {
+      return { success: false, error: 'Enter an email address or Firebase UID.' };
+    }
+
+    const isEmail = trimmed.includes('@');
+    const kind = isEmail ? 'email' : 'uid';
+    const value = isEmail ? trimmed.toLowerCase() : trimmed;
+    const nextEmails = isEmail
+      ? [...new Set([...(headAllowlist.emails || []), value])]
+      : headAllowlist.emails || [];
+    const nextUids = !isEmail
+      ? [...new Set([...(headAllowlist.uids || []), value])]
+      : headAllowlist.uids || [];
+
+    try {
+      const firebase = await loadFirebaseServices();
+      await firebase.setDoc(
+        firebase.doc(firebase.firestore, 'settings', 'headAllowlist'),
+        {
+          emails: nextEmails,
+          uids: nextUids,
+          updatedBy: currentUser.name || currentUser.email,
+          updatedAt: firebase.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setHeadAllowlist((prev) => ({
+        ...prev,
+        emails: nextEmails,
+        uids: nextUids,
+        updatedBy: currentUser.name || currentUser.email,
+        updatedAt: new Date().toISOString(),
+      }));
+      showToast(`Added ${value} to Executive Head allowlist.`, 'success');
+      return { success: true, kind, value };
+    } catch (err) {
+      const msg = getFirebaseErrorMessage(err);
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
+  const removeHeadAllowlistEntry = async (kind, targetValue) => {
+    if (!currentUser?.canManagePermissions && !isAdminPanelAccount) {
+      const msg = 'Unauthorized: Only an administrator can update the head allowlist.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    const nextEmails =
+      kind === 'email'
+        ? (headAllowlist.emails || []).filter((e) => e !== targetValue)
+        : headAllowlist.emails || [];
+    const nextUids =
+      kind === 'uid'
+        ? (headAllowlist.uids || []).filter((u) => u !== targetValue)
+        : headAllowlist.uids || [];
+
+    try {
+      const firebase = await loadFirebaseServices();
+      await firebase.setDoc(
+        firebase.doc(firebase.firestore, 'settings', 'headAllowlist'),
+        {
+          emails: nextEmails,
+          uids: nextUids,
+          updatedBy: currentUser.name || currentUser.email,
+          updatedAt: firebase.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setHeadAllowlist((prev) => ({
+        ...prev,
+        emails: nextEmails,
+        uids: nextUids,
+        updatedBy: currentUser.name || currentUser.email,
+        updatedAt: new Date().toISOString(),
+      }));
+
+      const normalizedTarget =
+        kind === 'email' ? String(targetValue || '').trim().toLowerCase() : String(targetValue || '').trim();
+      const matchingUsers = (Array.isArray(users) ? users : []).filter((u) => {
+        if (kind === 'email') {
+          return String(u?.email || '').trim().toLowerCase() === normalizedTarget;
+        }
+        const ids = [u?.id, u?.uid, u?.firebaseUid].filter(Boolean).map(String);
+        return ids.includes(normalizedTarget);
+      });
+
+      const targetDocIds = [
+        ...new Set(
+          matchingUsers
+            .map((u) => u?.firebaseUid || u?.uid || u?.id)
+            .filter(Boolean)
+            .map(String)
+            .concat(kind === 'uid' && normalizedTarget ? [normalizedTarget] : [])
+        ),
+      ];
+
+      for (const docId of targetDocIds) {
+        try {
+          await firebase.setDoc(
+            firebase.doc(firebase.firestore, 'users', docId),
+            {
+              canReviewAndPublish: false,
+              canManagePermissions: false,
+              canAccessFraudRegister: false,
+              delegatedBy: null,
+              updatedAt: firebase.serverTimestamp(),
+            },
+            { merge: true }
+          );
+        } catch (profileErr) {
+          console.warn(`[Head Allowlist Revoke] Failed to clear head flags for users/${docId}:`, profileErr?.message || profileErr);
+        }
+      }
+
+      const matchesRemovedEntry = (u) => {
+        if (!u) return false;
+        if (kind === 'email') {
+          return String(u.email || '').trim().toLowerCase() === normalizedTarget;
+        }
+        const ids = [u.id, u.uid, u.firebaseUid].filter(Boolean).map(String);
+        return ids.includes(normalizedTarget) || targetDocIds.includes(String(u.firebaseUid || u.uid || u.id || ''));
+      };
+
+      setUsers((prev) =>
+        prev.map((u) =>
+          matchesRemovedEntry(u)
+            ? {
+                ...u,
+                canReviewAndPublish: false,
+                canManagePermissions: false,
+                canAccessFraudRegister: false,
+                delegatedBy: null,
+              }
+            : u
+        )
+      );
+
+      setCurrentUser((prev) =>
+        prev && matchesRemovedEntry(prev)
+          ? {
+              ...prev,
+              canReviewAndPublish: false,
+              canManagePermissions: false,
+              canAccessFraudRegister: false,
+              delegatedBy: null,
+            }
+          : prev
+      );
+
+      showToast(`Removed ${targetValue} and revoked Executive Head permissions.`, 'success');
+      return { success: true };
+    } catch (err) {
+      const msg = getFirebaseErrorMessage(err);
       showToast(msg, 'error');
       return { success: false, error: msg };
     }
@@ -1817,6 +2017,9 @@ export function AppProvider({ children }) {
         firebaseError,
         companyCode,
         companyCodeMeta,
+        headAllowlist,
+        addHeadAllowlistEntry,
+        removeHeadAllowlistEntry,
         verifyCompanyCodeWithFirebase,
         updateCompanyCode,
         verifyHeadAccessWithCompanyCode,
