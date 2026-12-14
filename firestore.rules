@@ -232,10 +232,17 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isAdminPanelUser() {
+      return signedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email == 'admin@gmail.com';
+    }
+
     match /settings/{docId} {
       allow get: if docId == 'security' || (docId == 'headAllowlist' && isStaff());
       allow list: if false;
-      allow create, update: if docId in ['security', 'headAllowlist'] && isAccessAdministrator();
+      allow create, update: if (docId == 'security' && isAdminPanelUser()) ||
+        (docId == 'headAllowlist' && isAccessAdministrator());
       allow delete: if false;
     }
   }

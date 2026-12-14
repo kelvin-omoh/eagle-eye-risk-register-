@@ -911,11 +911,12 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Update the organization Company Code stored in Cloud Firestore (Heads only)
+  // Update the organization Company Code stored in Cloud Firestore (Admin only)
   const updateCompanyCode = async (newCode) => {
-    if (!currentUser?.canManagePermissions) {
-      showToast('Unauthorized: Only Executive Audit or Compliance Heads can change the Company Code.', 'error');
-      return { success: false, error: 'Unauthorized.' };
+    if (!isAdminPanelAccount) {
+      const msg = 'Unauthorized: Only the Admin account can change the Company Code.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
     }
 
     const cleaned = String(newCode || '').trim().toUpperCase();
@@ -2022,6 +2023,7 @@ export function AppProvider({ children }) {
         removeHeadAllowlistEntry,
         verifyCompanyCodeWithFirebase,
         updateCompanyCode,
+        isAdminPanelAccount,
         verifyHeadAccessWithCompanyCode,
         loginLockoutUntil,
         failedLoginAttempts,

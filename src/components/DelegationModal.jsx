@@ -25,6 +25,7 @@ export default function DelegationModal({ isOpen, onClose }) {
     companyCodeMeta,
     verifyCompanyCodeWithFirebase,
     updateCompanyCode,
+    isAdminPanelAccount,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('delegation'); // 'delegation' | 'security'
@@ -41,21 +42,28 @@ export default function DelegationModal({ isOpen, onClose }) {
   const [unlockCode, setUnlockCode] = useState('');
   const [isUnlockingCode, setIsUnlockingCode] = useState(false);
 
+  const isAdminUser =
+    Boolean(isAdminPanelAccount) ||
+    String(currentUser?.email || '').trim().toLowerCase() === 'admin@gmail.com';
+
   useEffect(() => {
-    if (!isOpen || activeTab !== 'security') {
+    if (!isOpen || activeTab !== 'security' || !isAdminUser) {
+      if (activeTab === 'security' && !isAdminUser) {
+        setActiveTab('delegation');
+      }
       setIsCodeUnlocked(false);
       setUnlockCode('');
       setNewCompanyCode('');
       setShowCurrentCode(false);
       setCodeMessage(null);
     }
-  }, [isOpen, activeTab]);
+  }, [isOpen, activeTab, isAdminUser]);
 
   if (!isOpen || !currentUser?.canManagePermissions) return null;
 
   const isAuditorHead = currentUser?.role === STAFF_TYPES.AUDITOR_HEAD;
   const isComplianceHead = currentUser?.role === STAFF_TYPES.COMPLIANCE_HEAD;
-  const canManageSecurity = Boolean(currentUser?.canManagePermissions);
+  const canManageSecurity = isAdminUser;
 
   const isAuditOrComplianceRole = (role = '') => {
     return role === STAFF_TYPES.AUDITOR || role === STAFF_TYPES.COMPLIANCE_OFFICER;
@@ -217,7 +225,7 @@ export default function DelegationModal({ isOpen, onClose }) {
           </div>
         )}
 
-        {activeTab === 'delegation' ? (
+        {activeTab === 'delegation' || !canManageSecurity ? (
           <>
             {/* Search & A-Z / Z-A Toolbar */}
             <div className="px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center space-x-2 shrink-0">
